@@ -1,6 +1,6 @@
 # Third-Party Licenses & Transparency Notice (Level 1 SBOM)
 
-> **Project:** `ellmos-ai/hook-master`<br>
+> **Project:** `open201miles/hook-master`<br>
 > **Audited:** 2026-11-07<br>
 > **Repository License:** [MIT License](LICENSE)<br>
 > **Canonical Notice:** [NOTICE](NOTICE)<br>
@@ -61,8 +61,8 @@ Furthermore, `hook-master` guarantees:
 
 | Package | Role / Functional Scope | License | Project Repository / Upstream |
 |:---|:---|:---|:---|
-| **system-gap-master** (optional adapter) | Cross-machine transfer yard sync view export adapter (`adapters/system_gap.py`) | [MIT](https://github.com/ellmos-ai/system-gap-master/blob/main/LICENSE) | [ellmos-ai/system-gap-master](https://github.com/ellmos-ai/system-gap-master) |
-| **policy-registry** (architectural sibling) | Architectural reference for pointer-only registry design (zero runtime coupling) | [MIT](https://github.com/ellmos-ai/policy-registry/blob/main/LICENSE) | [ellmos-ai/policy-registry](https://github.com/ellmos-ai/policy-registry) |
+| **system-gap-master** (optional adapter) | Cross-machine transfer yard sync view export adapter (`adapters/system_gap.py`) | [MIT](https://github.com/open201miles/system-gap-master/blob/main/LICENSE) | [open201miles/system-gap-master](https://github.com/open201miles/system-gap-master) |
+| **policy-registry** (architectural sibling) | Architectural reference for pointer-only registry design (zero runtime coupling) | [MIT](https://github.com/open201miles/policy-registry/blob/main/LICENSE) | [open201miles/policy-registry](https://github.com/open201miles/policy-registry) |
 
 ---
 

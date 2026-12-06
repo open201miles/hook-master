@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SessionStart-Hook: injiziert das Starter-Pack-Rezept + Einstiegs-Skills.
 
-Begleitet den Skill `starter-pack-hook-creator` (Repo `ellmos-ai/skills`). Neue Sessions
+Begleitet den Skill `starter-pack-hook-creator` (Repo `open201miles/skills`). Neue Sessions
 sollen die wichtigsten Skills KENNEN und GEZIELT LADEN -- ein Skill wird nicht
 automatisch voll geladen, nur seine Beschreibung steht im Kontext. Dieser Hook
 gibt deshalb ein kurzes Rezept (Entscheidungsbaum: wann welche Skill-Kategorie)

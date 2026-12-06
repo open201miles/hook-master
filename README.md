@@ -1,7 +1,7 @@
 <img src="assets/banner.png" width="100%" alt="hook-master banner">
 <!-- alternate banner: assets/banner-b.png (swap on occasion) -->
 
-[![Tests](https://img.shields.io/badge/tests-218%20passed-brightgreen)](tests/) [![Version](https://img.shields.io/badge/version-0.2.0-blue)](CHANGELOG.md) [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://python.org) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](https://github.com/ellmos-ai/hook-master) [![Privacy](https://img.shields.io/badge/privacy-100%25%20Offline%20%7C%20Zero--Egress-success)](SECURITY.md) [![Security](https://img.shields.io/badge/security-Local--First-success)](SECURITY.md) [![Consent Gate](https://img.shields.io/badge/consent%20gate-fail--closed-critical)](SECURITY.md) [![Notice](https://img.shields.io/badge/Attribution-NOTICE-blue.svg)](NOTICE) [![Contributing](https://img.shields.io/badge/contributing-guidelines-blue.svg)](CONTRIBUTING.md) [![Code of Conduct](https://img.shields.io/badge/code%20of%20conduct-v2.1-blue.svg)](CODE_OF_CONDUCT.md) [![LLM-Guidance](https://img.shields.io/badge/LLM--Guidance-llm.txt-orange)](llm.txt) [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff) [![Ecosystem](https://img.shields.io/badge/ecosystem-ellmos--ai-purple)](https://github.com/ellmos-ai) [![Umbrella](https://img.shields.io/badge/umbrella-open--bricks-blueviolet)](https://github.com/open-bricks) [![LLM-Ready](https://img.shields.io/badge/LLM--Ready-llms.txt-orange)](llms.txt) [![Level 1 SBOM](https://img.shields.io/badge/Level%201%20SBOM-Plain%20Text%20Audited-blue.svg)](THIRD_PARTY_LICENSES.txt) [![Verified](https://img.shields.io/badge/verified-2026--11--07-brightgreen.svg)](llms.txt) [![Security SLA](https://img.shields.io/badge/security%20sla-48h%20response-blue.svg)](SECURITY.md)
+[![Tests](https://img.shields.io/badge/tests-218%20passed-brightgreen)](tests/) [![Version](https://img.shields.io/badge/version-0.2.0-blue)](CHANGELOG.md) [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://python.org) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](https://github.com/open201miles/hook-master) [![Privacy](https://img.shields.io/badge/privacy-100%25%20Offline%20%7C%20Zero--Egress-success)](SECURITY.md) [![Security](https://img.shields.io/badge/security-Local--First-success)](SECURITY.md) [![Consent Gate](https://img.shields.io/badge/consent%20gate-fail--closed-critical)](SECURITY.md) [![Notice](https://img.shields.io/badge/Attribution-NOTICE-blue.svg)](NOTICE) [![Contributing](https://img.shields.io/badge/contributing-guidelines-blue.svg)](CONTRIBUTING.md) [![Code of Conduct](https://img.shields.io/badge/code%20of%20conduct-v2.1-blue.svg)](CODE_OF_CONDUCT.md) [![LLM-Guidance](https://img.shields.io/badge/LLM--Guidance-llm.txt-orange)](llm.txt) [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff) [![Ecosystem](https://img.shields.io/badge/ecosystem-ellmos--ai-purple)](https://github.com/ellmos-ai) [![Umbrella](https://img.shields.io/badge/umbrella-open--bricks-blueviolet)](https://github.com/open-bricks) [![LLM-Ready](https://img.shields.io/badge/LLM--Ready-llms.txt-orange)](llms.txt) [![Level 1 SBOM](https://img.shields.io/badge/Level%201%20SBOM-Plain%20Text%20Audited-blue.svg)](THIRD_PARTY_LICENSES.txt) [![Verified](https://img.shields.io/badge/verified-2026--11--07-brightgreen.svg)](llms.txt) [![Security SLA](https://img.shields.io/badge/security%20sla-48h%20response-blue.svg)](SECURITY.md)
 
 # hook-master
 
@@ -10,7 +10,7 @@
 > [!NOTE]
 > This repository ships an [`llms.txt`](llms.txt) discovery file for AI agents and LLMs.
 
-Local-first pointer registry and one-way materialization for agent hooks (Claude Code, Codex, Kimi, Antigravity, ...). Built as an architectural sibling to [`policy-registry`](https://github.com/ellmos-ai/policy-registry) — sharing the same pointer-only registry mechanic and optional `system-gap-master` transport while operating 100% standalone without network access. Because hooks are **executable code** rather than static text, `hook-master` adds an explicit, fail-closed `deploy`/`diff`/`status` materialization pipeline and a diagnostics doctor engine.
+Local-first pointer registry and one-way materialization for agent hooks (Claude Code, Codex, Kimi, Antigravity, ...). Built as an architectural sibling to [`policy-registry`](https://github.com/open201miles/policy-registry) — sharing the same pointer-only registry mechanic and optional `system-gap-master` transport while operating 100% standalone without network access. Because hooks are **executable code** rather than static text, `hook-master` adds an explicit, fail-closed `deploy`/`diff`/`status` materialization pipeline and a diagnostics doctor engine.
 
 ---
 
@@ -491,14 +491,14 @@ Stored at `~/.hook-master/allowlist.json` (or via `HOOK_MASTER_ALLOWLIST_PATH`):
 
 | Repository | Role & Architectural Scope | Organization |
 |---|---|---|
-| [`policy-registry`](https://github.com/ellmos-ai/policy-registry) | Architectural sibling — pointer-only registry for rules and policies | `ellmos-ai` |
-| [`memoryhooker`](https://github.com/ellmos-ai/memoryhooker) | Registered consumer — long-term memory capture and retrieval hooks | `ellmos-ai` |
-| [`workflowhooker`](https://github.com/ellmos-ai/workflowhooker) | Registered consumer — pipeline interception and workflow lifecycle hooks | `ellmos-ai` |
-| [`system-gap-master`](https://github.com/ellmos-ai/system-gap-master) | Optional transport — multi-agent system diagnostics & gap auditing | `ellmos-ai` |
-| [`source-resolver`](https://github.com/ellmos-ai/source-resolver) | Role-to-provider routing & capability resolution engine | `ellmos-ai` |
-| [`lock-master`](https://github.com/ellmos-ai/lock-master) | Centralized concurrency locks and multi-agent coordination | `ellmos-ai` |
-| [`ticket-master`](https://github.com/ellmos-ai/ticket-master) | Ticket tracking and inter-agent task handoff protocol | `ellmos-ai` |
-| [coma](https://github.com/ellmos-ai/coma) | Local job-file protocol and agent-process start/status lookup; separate from hook registration, consent, and script materialization. | `ellmos-ai` |
+| [`policy-registry`](https://github.com/open201miles/policy-registry) | Architectural sibling — pointer-only registry for rules and policies | `ellmos-ai` |
+| [`memoryhooker`](https://github.com/open201miles/memoryhooker) | Registered consumer — long-term memory capture and retrieval hooks | `ellmos-ai` |
+| [`workflowhooker`](https://github.com/open201miles/workflowhooker) | Registered consumer — pipeline interception and workflow lifecycle hooks | `ellmos-ai` |
+| [`system-gap-master`](https://github.com/open201miles/system-gap-master) | Optional transport — multi-agent system diagnostics & gap auditing | `ellmos-ai` |
+| [`source-resolver`](https://github.com/open201miles/source-resolver) | Role-to-provider routing & capability resolution engine | `ellmos-ai` |
+| [`lock-master`](https://github.com/open201miles/lock-master) | Centralized concurrency locks and multi-agent coordination | `ellmos-ai` |
+| [`ticket-master`](https://github.com/open201miles/ticket-master) | Ticket tracking and inter-agent task handoff protocol | `ellmos-ai` |
+| [coma](https://github.com/open201miles/coma) | Local job-file protocol and agent-process start/status lookup; separate from hook registration, consent, and script materialization. | `ellmos-ai` |
 | [`DevCenter`](https://github.com/dev-bricks/DevCenter) | Developer workspace & centralized tooling launcher | `dev-bricks` |
 | [`CodeBox`](https://github.com/dev-bricks/CodeBox) | Isolated sandbox execution environment for agent scripts | `dev-bricks` |
 | [`open-bricks`](https://github.com/open-bricks) | Umbrella organization coordinating open-source modules | `open-bricks` |

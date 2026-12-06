@@ -23,7 +23,7 @@ If you discover a potential security vulnerability or integrity flaw in `hook-ma
 - **Umbrella Security Contact**: `security@open-bricks.org`
 - **Primary Security Contact**: `security@ellmos.ai`
 - **Maintainer Direct**: `support@lukasgeiger.com` | `lukas@open-bricks.org`
-- **GitHub Security Advisories**: [Open Private Security Advisory](https://github.com/ellmos-ai/hook-master/security/advisories)
+- **GitHub Security Advisories**: [Open Private Security Advisory](https://github.com/open201miles/hook-master/security/advisories)
 
 **Response & Triage SLA:** We acknowledge receipt of security vulnerability reports within 48 hours and provide an initial triage assessment within 5 business days. Coordinated security disclosures and patches are published following responsible disclosure practices.
 
@@ -53,7 +53,7 @@ Wenn Sie eine potenzielle Sicherheitslücke oder einen Integritätsfehler in `ho
 - **Dachverband-Sicherheitskontakt**: `security@open-bricks.org`
 - **Primärer Sicherheitskontakt**: `security@ellmos.ai`
 - **Entwickler-Direktkontakt**: `support@lukasgeiger.com` | `lukas@open-bricks.org`
-- **GitHub Security Advisories**: [Private Sicherheitsmeldung einreichen](https://github.com/ellmos-ai/hook-master/security/advisories)
+- **GitHub Security Advisories**: [Private Sicherheitsmeldung einreichen](https://github.com/open201miles/hook-master/security/advisories)
 
 **Reaktions- & Triage-SLA:** Wir bestätigen den Eingang von Sicherheitsmeldungen innerhalb von 48 Stunden und liefern eine fundierte erste Triage-Einschätzung innerhalb von 5 Werktagen. Koordinierte Sicherheitskorrekturen und Patches werden nach den Grundsätzen des Responsible Disclosure veröffentlicht.
 
