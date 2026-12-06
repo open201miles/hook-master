@@ -14,7 +14,7 @@ Code-of-Conduct: CODE_OF_CONDUCT.md (Contributor Covenant v2.1, bilingual)
 LLM-Pointer: llm.txt (P-022 compatibility pointer)
 Contributing: CONTRIBUTING.md (Bilingual guidelines, invariants, Plan D workflow)
 Transparency: THIRD_PARTY_LICENSES.md and THIRD_PARTY_LICENSES.txt (Level 1 SBOM, zero runtime dependencies, 100% PSFL-2.0 stdlib)
-Repository: https://github.com/ellmos-ai/hook-master
+Repository: https://github.com/open201miles/hook-master
 Umbrella: https://github.com/open-bricks
 Security-SLA: 48h response, 5-day triage (security@open-bricks.org, security@ellmos.ai)
 Statutory-Notice: § 521 BGB German statutory liability limitation
@@ -103,4 +103,4 @@ hook doctor, hook consent gate, fail-closed hook deployment.
 
 ## Related projects
 
-- [COMA](https://github.com/ellmos-ai/coma): Local job-file protocol and agent-process start/status lookup; separate from hook registration, consent, and script materialization.
+- [COMA](https://github.com/open201miles/coma): Local job-file protocol and agent-process start/status lookup; separate from hook registration, consent, and script materialization.

@@ -24,7 +24,7 @@ Welcome! We welcome contributions to `hook-master` (Local-first pointer registry
 ### 2. Local Development Workflow (Plan D)
 ```bash
 # Clone the repository (canonical Plan D location)
-git clone https://github.com/ellmos-ai/hook-master.git "C:\_Local_DEV\repos\hook-master"
+git clone https://github.com/open201miles/hook-master.git "C:\_Local_DEV\repos\hook-master"
 cd "C:\_Local_DEV\repos\hook-master"
 
 # Install package in editable mode with test dependencies
@@ -80,7 +80,7 @@ The provision of this software and its documentation is gratuitous (unentgeltlic
 ### 2. Lokaler Entwicklungs-Workflow (Plan D)
 ```bash
 # Klonen des Repositories (kanonischer Plan D Pfad)
-git clone https://github.com/ellmos-ai/hook-master.git "C:\_Local_DEV\repos\hook-master"
+git clone https://github.com/open201miles/hook-master.git "C:\_Local_DEV\repos\hook-master"
 cd "C:\_Local_DEV\repos\hook-master"
 
 # Paket im Entwicklungsmodus mit Testabhängigkeiten installieren

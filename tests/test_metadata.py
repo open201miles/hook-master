@@ -107,7 +107,7 @@ def test_llms_txt_metadata_and_sections():
     llms = (REPO / "llms.txt").read_text(encoding="utf-8")
     assert any(s in llms for s in ("Last-checked: 2026-11-07", "Last-checked: 2026-11-01", "Last-checked: 2026-10-03", "Last-checked: 2026-10-01", "Last-checked: 2026-09-29"))
     assert "Version: 0.2.0" in llms
-    assert "https://github.com/ellmos-ai/hook-master" in llms
+    assert "https://github.com/open201miles/hook-master" in llms
     assert "## Key files" in llms
     assert "## CLI Usage Quick Reference" in llms
     assert "NOTICE" in llms
@@ -174,9 +174,9 @@ def test_pyproject_pep621_hardening_and_version_freeze():
     pyproject = (REPO / "pyproject.toml").read_text(encoding="utf-8")
     assert 'version = "0.2.0"' in pyproject, "Version must remain frozen at 0.2.0"
     assert 'license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md", "THIRD_PARTY_LICENSES.txt"]' in pyproject
-    assert 'Notice = "https://github.com/ellmos-ai/hook-master/blob/main/NOTICE"' in pyproject
-    assert '"Third-Party Licenses" = "https://github.com/ellmos-ai/hook-master/blob/main/THIRD_PARTY_LICENSES.md"' in pyproject
-    assert '"Third-Party Licenses (Text)" = "https://github.com/ellmos-ai/hook-master/blob/main/THIRD_PARTY_LICENSES.txt"' in pyproject
+    assert 'Notice = "https://github.com/open201miles/hook-master/blob/main/NOTICE"' in pyproject
+    assert '"Third-Party Licenses" = "https://github.com/open201miles/hook-master/blob/main/THIRD_PARTY_LICENSES.md"' in pyproject
+    assert '"Third-Party Licenses (Text)" = "https://github.com/open201miles/hook-master/blob/main/THIRD_PARTY_LICENSES.txt"' in pyproject
     assert 'minversion = "7.0"' in pyproject
     assert "norecursedirs" in pyproject
     assert ".pytest_temp" in pyproject
@@ -363,7 +363,7 @@ def test_bilingual_contributing_guidelines_parity():
 
 def test_contributing_urls_in_pyproject_and_readmes():
     pyproject = (REPO / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'Contributing = "https://github.com/ellmos-ai/hook-master/blob/main/CONTRIBUTING.md"' in pyproject
+    assert 'Contributing = "https://github.com/open201miles/hook-master/blob/main/CONTRIBUTING.md"' in pyproject
 
     en_text = (REPO / "README.md").read_text(encoding="utf-8")
     de_text = (REPO / "README_de.md").read_text(encoding="utf-8")
