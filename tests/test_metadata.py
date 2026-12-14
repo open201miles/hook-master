@@ -193,8 +193,7 @@ def test_statutory_notice_and_security_sla():
 
     assert "48" in security
     assert "5" in security  # 5 days / 5 Werktagen
-    assert "security@open-bricks.org" in security
-    assert "security@ellmos.ai" in security
+    assert "issues/new?title=Security%20contact%20request" in security
 
 
 def test_changelog_has_unreleased_pfad_a():
@@ -430,9 +429,8 @@ def test_code_of_conduct_bilingual_integrity():
     assert "## Deutsch" in coc
     assert "## English" in coc
     assert "Contributor Covenant v2.1" in coc
-    assert "security@ellmos.ai" in coc
-    assert "security@open-bricks.org" in coc
-    assert "Private Vulnerability Reporting" in coc
+    assert "issues/new?title=Conduct%20contact%20request" in coc
+    assert "SECURITY.md" in coc
 
 
 def test_llm_txt_compatibility_pointer():

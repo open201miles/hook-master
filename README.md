@@ -513,7 +513,7 @@ Security is an architectural pillar of `hook-master`:
 - **Unprivileged User-Mode (`RunAsInvoker`):** Never requires or requests administrative elevation.
 - **Fail-Closed Consent Gate:** Ensures no hook script is deployed without explicit user consent.
 - **Cryptographic Pointers:** Every hook is pinned by its SHA-256 hash.
-- **Contractual Vulnerability SLAs:** Binding commitments to acknowledge vulnerability reports within **48 hours** and provide triage assessments within **5 business days** via `security@open-bricks.org` and `security@ellmos.ai`. See [SECURITY.md](SECURITY.md) for full policy details.
+- **Vulnerability Response Targets:** Best-effort targets to acknowledge vulnerability reports within **48 hours** and provide triage assessments within **5 business days** via GitHub Private Vulnerability Reporting or the detail-free fallback in [SECURITY.md](SECURITY.md); there is no monitored security mailbox.
 
 ---
 

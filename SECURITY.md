@@ -20,14 +20,13 @@
 
 If you discover a potential security vulnerability or integrity flaw in `hook-master`, please report it privately:
 
-- **Umbrella Security Contact**: `security@open-bricks.org`
-- **Primary Security Contact**: `security@ellmos.ai`
-- **Maintainer Direct**: `support@lukasgeiger.com` | `lukas@open-bricks.org`
-- **GitHub Security Advisories**: [Open Private Security Advisory](https://github.com/open201miles/hook-master/security/advisories)
+- **GitHub Security Advisories (preferred)**: [Open Private Security Advisory](https://github.com/open201miles/hook-master/security/advisories/new)
+- **Fallback if the advisory link shows no reporting form** (private reporting is not enabled for this repository): open a [detail-free security contact request](https://github.com/open201miles/hook-master/issues/new?title=Security%20contact%20request) that contains only the words "Security contact request" - no vulnerability details, logs, paths or data. A maintainer will then arrange a private channel.
+- There is currently no monitored security mailbox; please do not report by e-mail.
 
-**Response & Triage SLA:** We acknowledge receipt of security vulnerability reports within 48 hours and provide an initial triage assessment within 5 business days. Coordinated security disclosures and patches are published following responsible disclosure practices.
+**Response & Triage targets:** We aim to acknowledge receipt of security vulnerability reports within 48 hours and to provide an initial triage assessment within 5 business days. These are best-effort maintainer targets, not a contractual guarantee. Coordinated security disclosures and patches are published following responsible disclosure practices.
 
-Please do not disclose security issues publicly via GitHub Issues or discussions until a fix has been released.
+Please do not disclose vulnerability details publicly via GitHub Issues or discussions until a fix has been released.
 
 ### Statutory Notice & Liability Limitation (§ 521 BGB Gefälligkeitsrecht)
 The provision of this software and its associated documentation is gratuitous (unentgeltliche Bereitstellung). In accordance with the statutory liability regime under German Civil Law governing gratuitous services (**§ 521 BGB** — *Haftung des Schenkers*), liability for any defects of quality or title (Sach- und Rechtsmängel) is strictly limited to cases of intentional misconduct (**Vorsatz**) and gross negligence (**grobe Fahrlässigkeit**). Any broader statutory warranty or tortious liability for slight negligence is expressly excluded to the fullest extent permitted by applicable law.
@@ -50,14 +49,13 @@ The provision of this software and its associated documentation is gratuitous (u
 
 Wenn Sie eine potenzielle Sicherheitslücke oder einen Integritätsfehler in `hook-master` finden, melden Sie diesen bitte vertraulich:
 
-- **Dachverband-Sicherheitskontakt**: `security@open-bricks.org`
-- **Primärer Sicherheitskontakt**: `security@ellmos.ai`
-- **Entwickler-Direktkontakt**: `support@lukasgeiger.com` | `lukas@open-bricks.org`
-- **GitHub Security Advisories**: [Private Sicherheitsmeldung einreichen](https://github.com/open201miles/hook-master/security/advisories)
+- **GitHub Security Advisories (bevorzugt)**: [Private Sicherheitsmeldung einreichen](https://github.com/open201miles/hook-master/security/advisories/new)
+- **Ausweichweg, falls der Link kein Meldeformular zeigt** (private Meldungen sind für dieses Repository nicht aktiviert): eine [detailfreie Sicherheitskontakt-Anfrage](https://github.com/open201miles/hook-master/issues/new?title=Security%20contact%20request) eröffnen, die nur die Worte „Security contact request“ enthält - keine Schwachstellendetails, Logs, Pfade oder Daten. Ein Maintainer vereinbart dann einen vertraulichen Kanal.
+- Derzeit gibt es kein überwachtes Postfach für Sicherheitsmeldungen; bitte nicht per E-Mail melden.
 
-**Reaktions- & Triage-SLA:** Wir bestätigen den Eingang von Sicherheitsmeldungen innerhalb von 48 Stunden und liefern eine fundierte erste Triage-Einschätzung innerhalb von 5 Werktagen. Koordinierte Sicherheitskorrekturen und Patches werden nach den Grundsätzen des Responsible Disclosure veröffentlicht.
+**Reaktions- & Triage-Ziele:** Wir streben an, den Eingang von Sicherheitsmeldungen innerhalb von 48 Stunden zu bestätigen und innerhalb von 5 Werktagen eine fundierte erste Triage-Einschätzung zu liefern. Dies sind Best-Effort-Ziele der Maintainer, keine vertragliche Zusage. Koordinierte Sicherheitskorrekturen und Patches werden nach den Grundsätzen des Responsible Disclosure veröffentlicht.
 
-Bitte eröffnen Sie keine öffentlichen GitHub-Issues für Sicherheitsvorfälle.
+Bitte schreiben Sie keine Schwachstellendetails in öffentliche GitHub-Issues.
 
 ### Gesetzlicher Hinweis & Haftungsbeschränkung (§ 521 BGB Gefälligkeitsrecht)
 Die Bereitstellung dieser Software sowie der dazugehörigen Dokumentation erfolgt unentgeltlich. Gemäß dem gesetzlichen Haftungsregime des deutschen Gefälligkeitsrechts (**§ 521 BGB** — *Haftung des Schenkers*) ist die Haftung für Sach- und Rechtsmängel ausdrücklich auf **Vorsatz** und **grobe Fahrlässigkeit** beschränkt. Eine weitergehende Haftung oder Gewährleistung für einfache Fahrlässigkeit ist im gesetzlich zulässigen Rahmen vollständig ausgeschlossen.
