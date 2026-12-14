@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security Contact Fallback (2026-12-14)
+- **Undeliverable contact addresses removed:** `SECURITY.md`, `CODE_OF_CONDUCT.md`, `README.md`, `README_de.md`, `llms.txt` and `THIRD_PARTY_LICENSES.md`/`.txt` no longer name the retired security and maintainer mailboxes, which do not deliver. Private vulnerability reporting is not enabled for this repository, so `SECURITY.md` (EN/DE) adds a detail-free "Security contact request" issue as fallback and the code of conduct a "Conduct contact request" issue. There is no monitored security mailbox.
+- **Best-effort response targets:** The 48-hour / 5-business-day times (`INV-SLA-10`) are described as best-effort maintainer targets, not a contractual SLA. Badges are unchanged. `test_statutory_notice_and_security_sla` now also forbids the dead addresses and checks both fallbacks (no new test, so the documented test count stays unchanged); older changelog entries stay historical.
+
 ### Pfad A Repository Hygiene, Modul-Schema-Sync, Bilingual Code of Conduct, LLM Guidance Pointer & Issue Templates (2026-11-07) [Pfad A]
 - **Kanonischer Modul-Schema-Sync (_schema/ellmos.module.v2.schema.json & PIN.json):** Canonical drift resolved via `sync_schema_to_repo.py`; updated schema and pin hash to canonical state `321517bdfc4c261f97ce57030f9fdacff929325853d114fe32aa05fb0899135e`; verified `test_module_manifest_contract.py` pass.
 - **Bilingual Code of Conduct (CODE_OF_CONDUCT.md):** Established canonical bilingual `CODE_OF_CONDUCT.md` based on Contributor Covenant v2.1 (Deutsch & English), detailing harassment-free standards, reporting channels (`security@ellmos.ai`, `security@open-bricks.org`), and confidential vulnerability reporting.

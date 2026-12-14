@@ -65,6 +65,6 @@ All 10 architectural and runtime governance invariants are confirmed:
 - INV-DOC-07: Comprehensive Hook-Doctor Engine (bytecode py_compile, drift & agent config checks)
 - INV-TRANS-08: Optional Transport Independence (zero runtime dependency on system-gap-master)
 - INV-LIC-09: 100% Permissive Audited Dependency Stack (clean MIT/PSFL stack, zero copyleft/AGPL)
-- INV-SLA-10: 48h Response, 5-Day Triage SLA (coordinated disclosure via security@open-bricks.org)
+- INV-SLA-10: 48h Response, 5-Day Triage targets, best effort (coordinated disclosure via private reporting or the detail-free fallback in SECURITY.md)
 
 Refer to `THIRD_PARTY_LICENSES.md` for full cross-reference matrix and component analyses.

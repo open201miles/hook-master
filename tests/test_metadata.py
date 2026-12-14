@@ -193,8 +193,22 @@ def test_statutory_notice_and_security_sla():
 
     assert "48" in security
     assert "5" in security  # 5 days / 5 Werktagen
-    assert "security@open-bricks.org" in security
-    assert "security@ellmos.ai" in security
+    assert "issues/new?title=Security%20contact%20request" in security
+
+    # PVR is disabled here and the old mailboxes do not deliver (2026-12-14): no dead address
+    # in any contact document, a detail-free fallback for security and conduct reports.
+    for rel in ("SECURITY.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "README.md", "README_de.md",
+                "THIRD_PARTY_LICENSES.md", "THIRD_PARTY_LICENSES.txt", "llms.txt"):
+        text = (REPO / rel).read_text(encoding="utf-8")
+        for domain in ("@ellmos.ai", "@open-bricks.org", "@lukasgeiger.com"):
+            assert domain not in text, f"Undeliverable {domain} contact in {rel}"
+    conduct = (REPO / "CODE_OF_CONDUCT.md").read_text(encoding="utf-8")
+    assert security.count("issues/new?title=Security%20contact%20request") == 2
+    assert security.count("security/advisories/new") == 2
+    assert "best-effort maintainer targets" in security
+    assert "Best-Effort-Ziele" in security
+    assert conduct.count("issues/new?title=Conduct%20contact%20request") == 2
+    assert "security/advisories/new" not in conduct
 
 
 def test_changelog_has_unreleased_pfad_a():
@@ -430,9 +444,8 @@ def test_code_of_conduct_bilingual_integrity():
     assert "## Deutsch" in coc
     assert "## English" in coc
     assert "Contributor Covenant v2.1" in coc
-    assert "security@ellmos.ai" in coc
-    assert "security@open-bricks.org" in coc
-    assert "Private Vulnerability Reporting" in coc
+    assert "issues/new?title=Conduct%20contact%20request" in coc
+    assert "SECURITY.md" in coc
 
 
 def test_llm_txt_compatibility_pointer():

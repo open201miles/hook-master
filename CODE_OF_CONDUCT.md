@@ -28,10 +28,10 @@ Inakzeptables Verhalten umfasst:
 
 ### Meldung und Durchsetzung
 
-Wenn Sie problematisches Verhalten beobachten, melden Sie es bitte über die im
-Repository vorgesehenen GitHub-Kanäle oder vertraulich an die Maintainer:
-- E-Mail: `security@ellmos.ai` oder `security@open-bricks.org`
-- GitHub: [Private Vulnerability Reporting](https://github.com/open201miles/hook-master/security/advisories/new)
+Wenn Sie problematisches Verhalten beobachten, melden Sie es bitte über eine
+[detailfreie Kontaktanfrage](https://github.com/open201miles/hook-master/issues/new?title=Conduct%20contact%20request)
+(Issue ohne Details); ein Maintainer vereinbart dann einen vertraulichen Kanal
+(Best Effort). Sicherheitslücken folgen [SECURITY.md](SECURITY.md).
 
 Sensible Meldungen sollen nicht in öffentlichen Issues gepostet werden.
 Alle Beschwerden werden geprüft und angemessen bearbeitet.
@@ -65,10 +65,10 @@ Unacceptable behavior includes:
 
 ### Reporting and Enforcement
 
-If you observe abusive or harassing behavior, please report it via the GitHub
-contact channels or confidentially to the maintainers:
-- Email: `security@ellmos.ai` or `security@open-bricks.org`
-- GitHub: [Private Vulnerability Reporting](https://github.com/open201miles/hook-master/security/advisories/new)
+If you observe abusive or harassing behavior, please open a
+[detail-free contact request](https://github.com/open201miles/hook-master/issues/new?title=Conduct%20contact%20request)
+(issue without details); a maintainer will then arrange a private channel
+(best effort). Security vulnerabilities follow [SECURITY.md](SECURITY.md).
 
 Sensitive reports must not be posted in public issues. All complaints will be
 reviewed and handled appropriately.

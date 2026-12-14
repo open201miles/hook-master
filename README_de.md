@@ -499,7 +499,7 @@ Sicherheit ist ein fundamentales Konstruktionsprinzip von `hook-master`:
 - **Unprivilegierter Modus (`RunAsInvoker`):** Verlangt und benötigt niemals administrative Rechteerweiterungen.
 - **Fail-Closed Consent Gate:** Garantiert, dass kein Hook-Skript ohne explizite Benutzerfreigabe materialisiert wird.
 - **Kryptografische Zeiger:** Jeder Hook ist unveränderlich an seinen SHA-256-Hash gebunden.
-- **Verbindliche Reaktions-SLAs:** Öffentliche Zusage, Sicherheitsmeldungen binnen **48 Stunden** zu bestätigen und innerhalb von **5 Werktagen** eine qualifizierte Triage über `security@open-bricks.org` und `security@ellmos.ai` bereitzustellen. Siehe [SECURITY.md](SECURITY.md).
+- **Reaktionsziele:** Best-Effort-Ziel, Sicherheitsmeldungen binnen **48 Stunden** zu bestätigen und innerhalb von **5 Werktagen** eine qualifizierte Triage bereitzustellen, über GitHub Private Vulnerability Reporting oder den detailfreien Ausweichweg in [SECURITY.md](SECURITY.md); es gibt kein überwachtes Sicherheitspostfach.
 
 ---
 

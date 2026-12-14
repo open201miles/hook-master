@@ -26,7 +26,7 @@ Furthermore, `hook-master` guarantees:
 7. **Comprehensive Hook-Doctor Diagnostics (INV-DOC-07):** Deep diagnostic checks verify canonical file existence, SHA-256 hash match, syntax compilation (`py_compile`), mtime drift, and agent config JSON/TOML syntax integrity.
 8. **Optional Transport Independence (INV-TRANS-08):** Standalone operation requires zero external packages; `system_gap_master` adapter operates purely as an optional, graceful transport layer.
 9. **100% Permissive Audited Dependency Stack (INV-LIC-09):** Clean MIT/PSFL stack audited in this document, zero copyleft or AGPL contamination.
-10. **Dual Security Response & Triage SLA (INV-SLA-10):** Commitments to 48-hour response confirmation and 5-day triage via canonical security channels (`security@open-bricks.org`, `security@ellmos.ai`).
+10. **Dual Security Response & Triage SLA (INV-SLA-10):** Best-effort targets for 48-hour response confirmation and 5-day triage via GitHub Private Vulnerability Reporting or the detail-free fallback in `SECURITY.md`.
 
 ---
 
@@ -43,7 +43,7 @@ Furthermore, `hook-master` guarantees:
 | `INV-DOC-07` | Comprehensive Hook-Doctor Engine | AST/bytecode validation (`py_compile`), drift & config checks | Standard library diagnostics with zero external tools | **PASS (Self-Contained)** |
 | `INV-TRANS-08` | Optional Transport Independence | Decoupled adapter architecture (`adapters/system_gap.py`) | Zero runtime dependency on optional transport | **PASS (Decoupled)** |
 | `INV-LIC-09` | 100% Permissive Dependency Footprint | MIT & PSFL-2.0 audited dependency stack | Zero copyleft, GPL, or AGPL contamination | **PASS (Permissive)** |
-| `INV-SLA-10` | 48h Security SLA & Coordinated Disclosure | Binding 48h response & 5d triage commitment | Coordinated disclosure via security@open-bricks.org | **PASS (Contractual)** |
+| `INV-SLA-10` | 48h Security SLA & Coordinated Disclosure | Best-effort 48h response & 5d triage targets | Coordinated disclosure via private reporting / detail-free fallback | **PASS (Best effort)** |
 
 ---
 
