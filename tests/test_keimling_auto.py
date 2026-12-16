@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import io
 import json
@@ -38,7 +39,13 @@ def hook(tmp_path, monkeypatch, capsys):
     guard.shutil = SimpleNamespace(which=lambda name: name in available)
     now = int(time.time())
     clock = Mock(return_value=now)
-    guard.time = SimpleNamespace(time=clock, strftime=time.strftime, localtime=time.localtime)
+    elapsed = Mock(return_value=0.0)
+
+    def advance(seconds):
+        elapsed.return_value += seconds
+
+    guard.time = SimpleNamespace(time=clock, strftime=time.strftime, localtime=time.localtime,
+                                 monotonic=elapsed, sleep=Mock(side_effect=advance))
     guard.KEIMLING_DIR = tmp_path / "Übergabe 1"
     seed = guard.KEIMLING_DIR / f"auto-seven_day-{now + 4000}"
     prepare, spawn = Mock(), Mock()
@@ -54,7 +61,13 @@ def hook(tmp_path, monkeypatch, capsys):
         argv = prepare.call_args.args[0]
         folder = Path(argv[argv.index("--seed-dir") + 1])
         folder.mkdir(parents=True, exist_ok=True)
-        write(folder / "manifest.json", {"seed_dir": str(folder), "role": role or cfg.get("role", "TICKET-MASTER")})
+        state = b'{"test": true}'
+        handover = "Übergabe\r\n".encode()
+        (folder / "state.json").write_bytes(state)
+        (folder / "UEBERGABE.md").write_bytes(handover)
+        combined = f"{hashlib.sha256(state).hexdigest()}:{hashlib.sha256(handover).hexdigest()}"
+        write(folder / "manifest.json", {"seed_dir": str(folder), "role": role or cfg.get("role", "TICKET-MASTER"),
+                                         "packet_sha256": hashlib.sha256(combined.encode()).hexdigest()})
 
     def telemetry(short=70, week=80, age=0, reset=now + 900, week_reset=now + 8000):
         event = {"timestamp": datetime.fromtimestamp(now - age, timezone.utc).isoformat(),
@@ -220,6 +233,25 @@ def test_other_role_manifest_never_enables_or_launches(hook, initially_ready):
     hook.spawn.assert_not_called()
 
 
+@pytest.mark.parametrize("damage", ["state.json", "UEBERGABE.md", "wrong_hash", "changed_content"])
+def test_invalid_packet_restores_weekly_notaus_and_prevents_launch(hook, damage):
+    hook.prompt(95)
+    hook.complete()
+    assert hook.prompt(96)[0]["keimling"]["ready"]
+    folder = Path(hook.seed)
+    if damage == "wrong_hash":
+        write(folder / "manifest.json", {"role": "TICKET-MASTER", "packet_sha256": "0" * 64})
+    elif damage == "changed_content":
+        (folder / "UEBERGABE.md").write_bytes(b"changed")
+    else:
+        (folder / damage).unlink()
+    state, msg = hook.prompt(97)
+    assert state["mode"] == "notaus" and "NOTAUS" in msg
+    assert not state["keimling"]["ready"]
+    hook.prompt(99)
+    hook.spawn.assert_not_called()
+
+
 def test_unknown_agy_is_fallback_only_and_old_astra_is_excluded(hook):
     hook.telemetry(short=None)
     hook.cfg["providers"] = list(reversed(hook.guard.DEFAULT_KEIMLING["providers"]))
@@ -264,11 +296,53 @@ def test_concurrent_prompt_cannot_prepare_or_launch_again(hook):
     hook.prepare.side_effect = concurrent
     hook.prompt(95)
     state, msg = nested[0]
-    assert "gesperrt" in msg and "NOTAUS" in msg and state["mode"] == "notaus"
+    assert "gesperrt" in msg and "NOTAUS" in msg and state["mode"] == "auto-spar"
+    assert 0 < hook.guard.time.monotonic() <= 2
+    assert "bereits gesetzt" not in msg
     assert not state["keimling"]["ready"]
     hook.complete()
     assert "verify" in hook.prompt(99)[1]
     hook.prepare.assert_called_once()
+    hook.spawn.assert_called_once()
+
+
+def test_prompt_retries_after_short_lock_conflict(hook):
+    guard = hook.guard
+    with open(guard.SPARMODUS_STATE_PATH + ".lock", "a+b") as lock:
+        assert guard._acquire_lock(lock)
+        guard.time.sleep.side_effect = lambda seconds: lock.close()
+        state, _ = hook.prompt(95)
+    guard.time.sleep.assert_called_once()
+    assert state["keimling"]["prepare_attempts"] == 1
+    hook.prepare.assert_called_once()
+
+
+def test_timed_out_prompt_cannot_overwrite_concurrent_launch(hook, monkeypatch):
+    hook.prompt(95)
+    hook.complete()
+    guard = hook.guard
+    read = guard._read_json
+    paths = [Path(guard.SPARMODUS_STATE_PATH), Path(guard.GUARD_STATE_PATH)]
+    reserved = []
+    with open(guard.SPARMODUS_STATE_PATH + ".lock", "a+b") as lock:
+        assert guard._acquire_lock(lock)
+
+        def finish_a_after_b_reads(path):
+            snapshot = read(path)
+            if path == guard.SPARMODUS_STATE_PATH and not lock.closed:
+                # B has timed out. A saves its reservation before B can write its stale snapshot.
+                assert not snapshot["keimling"]["launched"]
+                lock.close()
+                assert hook.prompt(99)[0]["keimling"]["launched"]
+                reserved.extend(p.read_bytes() for p in paths)
+            return snapshot
+
+        monkeypatch.setattr(guard, "_read_json", finish_a_after_b_reads)
+        state, msg = hook.prompt(97)
+    assert "gesperrt" in msg and "STUFE 3" in msg
+    assert [p.read_bytes() for p in paths] == reserved
+    assert state["keimling"]["launched"]
+    hook.prompt(99)
     hook.spawn.assert_called_once()
 
 

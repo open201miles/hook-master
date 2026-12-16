@@ -39,6 +39,7 @@ Schwellen konfigurierbar ueber ~/.claude/hooks/token_budget_config.json
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shlex
@@ -79,6 +80,7 @@ FIVE_HOUR_SECONDS = 5 * 60 * 60
 CODEX_SESSIONS = Path.home() / ".codex" / "sessions"
 KEIMLING_DIR = Path.home() / ".keimling"
 PREPARE_RETRY_SECONDS = 120
+LOCK_TIMEOUT_SECONDS = 2.0
 CODEX_MAX_USED = {300: 70, 10080: 80}
 DEFAULT_KEIMLING = {
     "enabled": False,
@@ -233,6 +235,19 @@ def _prepare_pending(state: dict, seed: dict, cli: list[str], args: list[str], n
     return f"{hint} Bisherige Schwellen gelten."
 
 
+def _packet_valid(folder: Path, manifest: dict, role: str) -> bool:
+    """Match launch_keimling's digest over the two raw file hashes."""
+    if manifest.get("role") != role or not manifest.get("packet_sha256"):
+        return False
+    try:
+        state_hash = hashlib.sha256((folder / "state.json").read_bytes()).hexdigest()
+        handover_hash = hashlib.sha256((folder / "UEBERGABE.md").read_bytes()).hexdigest()
+    except OSError:
+        return False
+    combined = f"{state_hash}:{handover_hash}".encode("utf-8")
+    return hashlib.sha256(combined).hexdigest() == manifest["packet_sha256"]
+
+
 def _handover(cfg: dict, state: dict, windows: list, session_id: str) -> tuple[bool, str]:
     """Return whether the trigger replaces the original thresholds, plus prompt context."""
     prepare, trigger = cfg["prepare_at_used_pct"], cfg["trigger_used_pct"]
@@ -256,30 +271,33 @@ def _handover(cfg: dict, state: dict, windows: list, session_id: str) -> tuple[b
         seed.get("windows", {}).get(key) == value for key, value in covered.items() if value
     ):
         seed = {}
-    if seed.get("launched"):
-        if not covered.items() <= seed["windows"].items():
-            _save_seed(state, {**seed, "windows": {**seed["windows"], **covered}})
-        return True, ""
-
-    provider, model, budget = _recipient(cfg["providers"], now)
-    if not provider:
-        return False, f"Keimling ausgesetzt ({budget}). Bisherige Schwellen gelten."
     if not seed:
         folder = KEIMLING_DIR / f"auto-{name}-{reset}"
         seed = {"seed_dir": str(folder), "role": role, "source": f"claude:{session_id}",
                 "window": name, "resets_at": reset, "launched": False}
     folder = seed["seed_dir"]
-    args = ["--role", role, "--seed-dir", folder]
     manifest = _read_json(os.path.join(folder, "manifest.json"))
-    updated = {**seed, "provider": provider, "model": model, "budget": budget,
-               "windows": {**seed.get("windows", {}), **covered}, "ready": manifest.get("role") == role}
+    updated = {**seed, "windows": {**seed.get("windows", {}), **covered},
+               "ready": _packet_valid(Path(folder), manifest, role)}
+    if seed.get("launched"):
+        # A damaged packet must never invalidate a launch reservation.
+        if updated != seed:
+            _save_seed(state, updated)
+        return updated["ready"], ""
+
+    provider, model, budget = _recipient(cfg["providers"], now)
+    if not provider:
+        return False, f"Keimling ausgesetzt ({budget}). Bisherige Schwellen gelten."
+    updated.update(provider=provider, model=model, budget=budget)
+    args = ["--role", role, "--seed-dir", folder]
     if not manifest:
         return False, _prepare_pending(state, updated, cli, args, now)
     changed = updated != state.get("keimling")
     if changed:
         _save_seed(state, updated)
     if not updated["ready"]:
-        return False, "Keimling-Paket hat eine andere Rolle. Bisherige Schwellen gelten."
+        reason = "hat eine andere Rolle" if manifest.get("role") != role else "ist unvollständig oder beschädigt"
+        return False, f"Keimling-Paket {reason}. Bisherige Schwellen gelten."
     if used < trigger:
         if not changed:
             return True, ""
@@ -538,6 +556,25 @@ def _compute_transition(
     return None
 
 
+def _acquire_lock(lock) -> bool:
+    """Wait briefly for another prompt, using the same deadline on both platforms."""
+    deadline = time.monotonic() + LOCK_TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except (BlockingIOError, PermissionError):
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                time.sleep(min(0.05, remaining))
+    return False
+
+
 def main() -> int:
     _ensure_utf8_stdio()
     cfg = _read_json(CONFIG_PATH).get("keimling")
@@ -553,21 +590,17 @@ def main() -> int:
             # Lock across read, prepare, launch and mode transitions. The empty
             # lock file stores no state and the OS releases it on process exit.
             lock = stack.enter_context(open(SPARMODUS_STATE_PATH + ".lock", "a+b"))
-            try:
-                if os.name == "nt":
-                    import msvcrt
-                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-                else:
-                    import fcntl
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except (BlockingIOError, PermissionError):
-                return _run_guard(hint="Keimling-Status gesperrt. Keine parallele Übergabe.")
+            acquired = _acquire_lock(lock)
         except Exception as exc:
+            # A persistent misconfiguration must not freeze the guard read-only:
+            # notaus escalation still has to be written, as without keimling.
             return _run_guard(hint=f"Keimling nicht verfügbar ({type(exc).__name__}).")
+        if not acquired:
+            return _run_guard(hint="Keimling-Status gesperrt. Keine parallele Übergabe.", read_only=True)
         return _run_guard(cfg)
 
 
-def _run_guard(cfg: dict | None = None, hint: str = "") -> int:
+def _run_guard(cfg: dict | None = None, hint: str = "", *, read_only: bool = False) -> int:
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw) if raw.strip() else {}
@@ -603,7 +636,7 @@ def _run_guard(cfg: dict | None = None, hint: str = "") -> int:
         sparmodus_state = _default_sparmodus_state()
     mode = sparmodus_state.get("mode") or "off"
 
-    if cfg:
+    if cfg and not read_only:
         try:
             ready, hint = _handover(cfg, sparmodus_state, [
                 (used_5h, "five_hour", resets_5h), (used_7d, "seven_day", resets_7d),
@@ -617,6 +650,12 @@ def _run_guard(cfg: dict | None = None, hint: str = "") -> int:
     stage_5h = five_hour_stage_raw if five_hour_stage_raw is not None else 0
     stage_7d = _stage_for(used_7d, weekly_thresholds) if used_7d is not None else 0
     stage = max(stage_5h, stage_7d)
+
+    if read_only:
+        # Never persist a snapshot read without the lock or claim a mode transition.
+        label = ("Normalbetrieb", "Kurztext", "Sparmodus", "NOTAUS")[stage]
+        return _emit(f"TOKEN-BUDGET STUFE {stage} ({label}), {_stands_summary(used_5h, used_7d)}. "
+                     f"{hint} Nur geprüft, kein Zustand gespeichert.")
 
     if stage_7d > stage_5h:
         resets_at = resets_7d
