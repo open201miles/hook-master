@@ -28,6 +28,7 @@ def hook(tmp_path, monkeypatch, capsys):
     spec.loader.exec_module(guard)
     for key in ("BRIDGE_PATH", "GUARD_STATE_PATH", "SPARMODUS_STATE_PATH", "CONFIG_PATH"):
         setattr(guard, key, str(tmp_path / key))
+    guard.KEIMLING_HANDOVER_PATH = str(tmp_path / Path(guard.KEIMLING_HANDOVER_PATH).name)
     guard.CODEX_SESSIONS = tmp_path / "sessions"
     guard.CODEX_SESSIONS.mkdir()
     script = tmp_path / "fake keimling.py"
@@ -57,12 +58,12 @@ def hook(tmp_path, monkeypatch, capsys):
     guard.subprocess = SimpleNamespace(Popen=popen, DEVNULL=subprocess.DEVNULL,
                                        CREATE_NO_WINDOW=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
-    def complete(role=None):
+    def complete(role=None, handover_text="Übergabe"):
         argv = prepare.call_args.args[0]
         folder = Path(argv[argv.index("--seed-dir") + 1])
         folder.mkdir(parents=True, exist_ok=True)
         state = b'{"test": true}'
-        handover = "Übergabe\r\n".encode()
+        handover = (handover_text + "\r\n").encode()
         (folder / "state.json").write_bytes(state)
         (folder / "UEBERGABE.md").write_bytes(handover)
         combined = f"{hashlib.sha256(state).hexdigest()}:{hashlib.sha256(handover).hexdigest()}"
@@ -90,7 +91,10 @@ def hook(tmp_path, monkeypatch, capsys):
         hint = json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else ""
         return guard._read_json(guard.SPARMODUS_STATE_PATH), hint
 
-    return SimpleNamespace(guard=guard, prompt=prompt, config=config, cfg=cfg, available=available,
+    def handover():
+        return guard._read_json(guard.KEIMLING_HANDOVER_PATH)
+
+    return SimpleNamespace(guard=guard, prompt=prompt, handover=handover, config=config, cfg=cfg, available=available,
                            telemetry=telemetry, seed=str(seed), now=now,
                            prepare=prepare, spawn=spawn, complete=complete, clock=clock)
 
@@ -109,6 +113,7 @@ def test_original_weekly_notaus(hook, case):
         hook.available.intersection_update({"coma"})
     state, msg = hook.prompt(97)
     assert state["mode"] == "notaus" and "keimling" not in state
+    assert not Path(hook.guard.KEIMLING_HANDOVER_PATH).exists()
     assert "NOTAUS" in msg
     hook.prepare.assert_not_called()
     hook.spawn.assert_not_called()
@@ -119,7 +124,8 @@ def test_prepare_refresh_and_launch_once_across_transitions(hook):
     hook.prompt(94)
     hook.prepare.assert_not_called()
     state, hint = hook.prompt(95)
-    seed = state["keimling"]
+    assert "keimling" not in state
+    seed = hook.handover()
     assert seed["provider"] == "codex" and seed["resets_at"] == hook.now + 4000
     assert seed["seed_dir"] == hook.seed and not seed["launched"]
     assert seed["prepare_started_at"] == hook.now and not seed["ready"]
@@ -132,7 +138,7 @@ def test_prepare_refresh_and_launch_once_across_transitions(hook):
     hook.prepare.return_value.communicate.assert_not_called()
     hook.complete()
     state, hint = hook.prompt(97)
-    assert state["keimling"]["ready"] and state["mode"] == "auto-spar"
+    assert hook.handover()["ready"] and state["mode"] == "auto-spar"
     assert "--resume" in hint and "--seed-dir" in hint and hook.seed in hint
     assert "usmc recent" in hook.prepare.call_args.args[0][-1]
     for week in (95, 97, 98.9):
@@ -140,7 +146,7 @@ def test_prepare_refresh_and_launch_once_across_transitions(hook):
     hook.spawn.assert_not_called()
     state, hint = hook.prompt(99)
     assert "verify" in hint and "accepted" in hint and hook.seed in hint
-    assert state["mode"] == "notaus" and state["keimling"]["launched"]
+    assert state["mode"] == "notaus" and hook.handover()["launched"]
     assert state["paused_goals"] == ["goal"]
     hook.prompt(100)
     hook.prepare.assert_called_once()
@@ -159,12 +165,13 @@ def test_prepare_refresh_and_launch_once_across_transitions(hook):
 @pytest.mark.parametrize("short,week", [(70.1, 50), (25, 80.1)])
 def test_recheck_reserves_at_launch_and_reuse_seed(hook, short, week):
     hook.telemetry()
-    assert hook.prompt(96, 95)[0]["keimling"]["provider"] == "codex"
+    hook.prompt(96, 95)
+    assert hook.handover()["provider"] == "codex"
     hook.complete()
     hook.telemetry(short, week)
     state, hint = hook.prompt(97, 99)
     assert state["mode"] == "notaus" and state["resets_at"] == hook.now + 900
-    assert state["keimling"]["provider"] == "agy" and "unknown" in hint
+    assert hook.handover()["provider"] == "agy" and "unknown" in hint
     assert "Gemini 4 Carbon (High)" in hook.spawn.call_args.args[0]
     hook.prepare.assert_called_once()
 
@@ -188,11 +195,13 @@ def test_expired_low_window_no_longer_excludes_codex(hook):
 
 
 def test_unknown_recipients_follow_configured_order(hook):
-    state, _ = hook.prompt(95)
-    assert state["keimling"]["provider"] == "codex" and state["keimling"]["budget"] == "unknown"
+    hook.prompt(95)
+    seed = hook.handover()
+    assert seed["provider"] == "codex" and seed["budget"] == "unknown"
     hook.complete()
     hook.cfg["providers"] = list(reversed(hook.guard.DEFAULT_KEIMLING["providers"]))
-    assert hook.prompt(98)[0]["keimling"]["provider"] == "agy"
+    hook.prompt(98)
+    assert hook.handover()["provider"] == "agy"
     hook.cfg.pop("providers")
     state, hint = hook.prompt(99)
     assert "unknown" in hint and "TICKET-MASTER-CODEX" in hook.spawn.call_args.args[0]
@@ -200,14 +209,14 @@ def test_unknown_recipients_follow_configured_order(hook):
 
 def test_pending_manifest_keeps_notaus_and_retries_only_once(hook):
     state, _ = hook.prompt(97)
-    assert state["mode"] == "notaus" and not state["keimling"]["ready"]
+    assert state["mode"] == "notaus" and not hook.handover()["ready"]
     hook.clock.return_value += 119
     state, msg = hook.prompt(99)
-    assert "ausstehend" in msg and state["keimling"]["prepare_started_at"] == hook.now
+    assert "ausstehend" in msg and hook.handover()["prepare_started_at"] == hook.now
     hook.prepare.assert_called_once()
     hook.clock.return_value += 1
-    state, _ = hook.prompt(99)
-    assert state["keimling"]["prepare_started_at"] == hook.now + 120
+    hook.prompt(99)
+    assert hook.handover()["prepare_started_at"] == hook.now + 120
     assert hook.prepare.call_args_list[0] == hook.prepare.call_args_list[1]
     hook.clock.return_value += 120
     assert "manuell" in hook.prompt(99)[1]
@@ -223,11 +232,12 @@ def test_other_role_manifest_never_enables_or_launches(hook, initially_ready):
     hook.prompt(95)
     if initially_ready:
         hook.complete()
-        assert hook.prompt(96)[0]["keimling"]["ready"]
+        hook.prompt(96)
+        assert hook.handover()["ready"]
     hook.complete("OTHER")
     state, msg = hook.prompt(97)
     assert "andere Rolle" in msg and state["mode"] == "notaus"
-    assert not state["keimling"]["ready"]
+    assert not hook.handover()["ready"]
     hook.prompt(99)
     hook.prepare.assert_called_once()
     hook.spawn.assert_not_called()
@@ -237,7 +247,8 @@ def test_other_role_manifest_never_enables_or_launches(hook, initially_ready):
 def test_invalid_packet_restores_weekly_notaus_and_prevents_launch(hook, damage):
     hook.prompt(95)
     hook.complete()
-    assert hook.prompt(96)[0]["keimling"]["ready"]
+    hook.prompt(96)
+    assert hook.handover()["ready"]
     folder = Path(hook.seed)
     if damage == "wrong_hash":
         write(folder / "manifest.json", {"role": "TICKET-MASTER", "packet_sha256": "0" * 64})
@@ -247,7 +258,7 @@ def test_invalid_packet_restores_weekly_notaus_and_prevents_launch(hook, damage)
         (folder / damage).unlink()
     state, msg = hook.prompt(97)
     assert state["mode"] == "notaus" and "NOTAUS" in msg
-    assert not state["keimling"]["ready"]
+    assert not hook.handover()["ready"]
     hook.prompt(99)
     hook.spawn.assert_not_called()
 
@@ -255,10 +266,12 @@ def test_invalid_packet_restores_weekly_notaus_and_prevents_launch(hook, damage)
 def test_unknown_agy_is_fallback_only_and_old_astra_is_excluded(hook):
     hook.telemetry(short=None)
     hook.cfg["providers"] = list(reversed(hook.guard.DEFAULT_KEIMLING["providers"]))
-    assert hook.prompt(95)[0]["keimling"]["provider"] == "codex"
+    hook.prompt(95)
+    assert hook.handover()["provider"] == "codex"
     hook.complete()
     hook.cfg["providers"][1]["model"] = "gpt-6.2-astra"
-    assert hook.prompt(99)[0]["keimling"]["provider"] == "agy"
+    hook.prompt(99)
+    assert hook.handover()["provider"] == "agy"
 
 
 @pytest.mark.parametrize("failure", ["prepare", "spawn", "config"])
@@ -273,7 +286,7 @@ def test_failure_preserves_ordinary_notaus(hook, failure):
         hook.cfg["trigger_used_pct"] = 101
     state, hint = hook.prompt(99 if failure == "spawn" else 97)
     assert "Keimling-Fehler" in hint and "NOTAUS" in hint
-    assert state["mode"] == "notaus" and not state.get("keimling", {}).get("launched")
+    assert state["mode"] == "notaus" and not hook.handover().get("launched")
 
 
 def test_missing_recipient_after_prepare_restores_weekly_threshold(hook):
@@ -291,26 +304,63 @@ def test_launch_requires_acceptance_after_ten_minutes_without_relaunch(hook, sta
     hook.prompt(95)
     hook.complete()
     hook.clock.return_value += 20
-    state, _ = hook.prompt(99)
-    assert state["keimling"]["launched_at"] == hook.now + 20
+    hook.prompt(99)
+    assert hook.handover()["launched_at"] == hook.now + 20
     # Recover first so the next 97% reading actually tests the weekly threshold.
     assert hook.prompt(0)[0]["mode"] == "auto-spar"
     hook.clock.return_value += 599
     if status:
-        write(Path(hook.seed) / "ACK.json", {"status": status})
+        folder = Path(hook.seed)
+        manifest = hook.guard._read_json(folder / "manifest.json")
+        write(folder / "ACK.json", {"status": status, "packet_hash": manifest["packet_sha256"]})
     hook.clock.return_value += 1
     state, msg = hook.prompt(97)
-    assert state["keimling"]["ready"] and state["mode"] == "auto-spar"
+    assert hook.handover()["ready"] and state["mode"] == "auto-spar"
     assert "Keimling-Start ohne Annahme" not in msg
     hook.clock.return_value += 1
     state, msg = hook.prompt(97)
     accepted = status == "accepted"
-    assert state["keimling"]["ready"] is accepted
+    assert hook.handover()["ready"] is accepted
     assert state["mode"] == ("auto-spar" if accepted else "notaus")
     assert ("Keimling-Start ohne Annahme" in msg) is not accepted
-    assert hook.prompt(99)[0]["keimling"]["launched"]
+    hook.prompt(99)
+    assert hook.handover()["launched"]
     hook.prepare.assert_called_once()
     hook.spawn.assert_called_once()
+
+
+@pytest.mark.parametrize("old_hash", [False, True], ids=["missing-hash", "stale-hash"])
+def test_refresh_requires_ack_for_current_packet(hook, old_hash):
+    hook.prompt(95)
+    hook.complete()
+    hook.prompt(99)
+    folder = Path(hook.seed)
+    original = hook.guard._read_json(folder / "manifest.json")["packet_sha256"]
+    ack = {"status": "accepted"}
+    if old_hash:
+        ack["packet_hash"] = original
+    write(folder / "ACK.json", ack)
+    hook.complete(handover_text="Aktualisierte Übergabe")
+    assert hook.guard._read_json(folder / "manifest.json")["packet_sha256"] != original
+    assert hook.prompt(0)[0]["mode"] == "auto-spar"
+    hook.clock.return_value += 600
+    assert hook.prompt(97)[0]["mode"] == "auto-spar"
+    hook.clock.return_value += 1
+    state, msg = hook.prompt(97)
+    assert state["mode"] == "notaus" and "Keimling-Start ohne Annahme" in msg
+    assert not hook.handover()["ready"] and hook.handover()["launched"]
+    hook.prompt(99)
+    hook.spawn.assert_called_once()
+
+
+def test_legacy_seed_ignored_and_dropped_on_mode_change(hook):
+    legacy = {"role": "TICKET-MASTER", "windows": {"seven_day": hook.now + 4000},
+              "seed_dir": hook.seed, "launched": True}
+    write(hook.guard.SPARMODUS_STATE_PATH, {"mode": "auto-spar", "keimling": legacy})
+    state, _ = hook.prompt(97)
+    hook.prepare.assert_called_once()
+    assert not hook.handover()["launched"]
+    assert state["mode"] == "notaus" and "keimling" not in state
 
 
 def test_concurrent_prompt_cannot_prepare_or_launch_again(hook):
@@ -326,7 +376,7 @@ def test_concurrent_prompt_cannot_prepare_or_launch_again(hook):
     assert "gesperrt" in msg and "NOTAUS" in msg and state["mode"] == "notaus"
     assert 0 < hook.guard.time.monotonic() <= 2
     assert "bereits gesetzt" in msg
-    assert not state["keimling"]["ready"]
+    assert not hook.handover()["ready"]
     hook.complete()
     assert "verify" in hook.prompt(99)[1]
     hook.prepare.assert_called_once()
@@ -338,42 +388,55 @@ def test_prompt_retries_after_short_lock_conflict(hook):
     with open(guard.SPARMODUS_STATE_PATH + ".lock", "a+b") as lock:
         assert guard._acquire_lock(lock)
         guard.time.sleep.side_effect = lambda seconds: lock.close()
-        state, _ = hook.prompt(95)
+        hook.prompt(95)
     guard.time.sleep.assert_called_once()
-    assert state["keimling"]["prepare_attempts"] == 1
+    assert hook.handover()["prepare_attempts"] == 1
     hook.prepare.assert_called_once()
 
 
-def test_persistent_lock_error_still_writes_notaus(hook, monkeypatch):
+@pytest.mark.parametrize("lock_error", [False, True], ids=["timeout", "error"])
+def test_persistent_lock_failure_writes_notaus_without_handover_access(hook, monkeypatch, lock_error):
     guard = hook.guard
-    monkeypatch.setattr(guard, "_acquire_lock", Mock(side_effect=PermissionError))
+    write(guard.KEIMLING_HANDOVER_PATH, {"launched": True})
+    read = Mock(wraps=guard._read_json)
+    save = Mock(wraps=guard._atomic_write_json)
+    monkeypatch.setattr(guard, "_read_json", read)
+    monkeypatch.setattr(guard, "_atomic_write_json", save)
+    acquire = Mock(return_value=False, side_effect=PermissionError if lock_error else None)
+    monkeypatch.setattr(guard, "_acquire_lock", acquire)
     for week, mode in [(97, "notaus"), (0, "auto-spar"), (99, "notaus")]:
         state, msg = hook.prompt(week)
-        assert "PermissionError" in msg and state["mode"] == mode
+        assert ("PermissionError" if lock_error else "gesperrt") in msg and state["mode"] == mode
         assert guard._read_json(guard.GUARD_STATE_PATH)["sessions"]["test"]["last_mode"] == mode
+    for call in read.call_args_list + save.call_args_list:
+        assert call.args[0] != guard.KEIMLING_HANDOVER_PATH
     hook.prepare.assert_not_called()
     hook.spawn.assert_not_called()
 
 
-def test_slow_recipient_check_keeps_concurrent_notaus(hook, monkeypatch):
+@pytest.mark.parametrize("delay_at", ["_recipient", "_atomic_write_json"])
+def test_slow_preparation_keeps_concurrent_notaus(hook, monkeypatch, delay_at):
     guard = hook.guard
-    recipient = guard._recipient
+    original = getattr(guard, delay_at)
 
-    def delayed_recipient(*args):
+    def delayed(*args):
+        monkeypatch.setattr(guard, delay_at, original)
         assert hook.prompt(97)[0]["mode"] == "notaus"
-        return recipient(*args)
+        return original(*args)
 
-    monkeypatch.setattr(guard, "_recipient", delayed_recipient)
+    monkeypatch.setattr(guard, delay_at, delayed)
     state, _ = hook.prompt(95)
-    assert state["mode"] == "notaus" and state["keimling"]["prepare_attempts"] == 1
+    assert state["mode"] == "notaus" and hook.handover()["prepare_attempts"] == 1
 
 
 @pytest.mark.parametrize("lock_error", [False, True], ids=["timeout", "error"])
-def test_timed_out_prompt_cannot_overwrite_concurrent_launch(hook, monkeypatch, lock_error):
+@pytest.mark.parametrize("timing", ["after_read", "before_write"])
+def test_timed_out_prompt_cannot_overwrite_concurrent_launch(hook, monkeypatch, lock_error, timing):
     hook.prompt(95)
     hook.complete()
     guard = hook.guard
     read = guard._read_json
+    save = guard._atomic_write_json
     reserved = {}
     with open(guard.SPARMODUS_STATE_PATH + ".lock", "a+b") as lock:
         assert guard._acquire_lock(lock)
@@ -381,22 +444,32 @@ def test_timed_out_prompt_cannot_overwrite_concurrent_launch(hook, monkeypatch, 
         if lock_error:
             monkeypatch.setattr(guard, "_acquire_lock", Mock(side_effect=OSError))
 
-        def finish_a_after_b_reads(path):
+        def reserve_launch():
+            # A gets the lock after B has read the mode, before B replaces it.
+            lock.close()
+            monkeypatch.setattr(guard, "_acquire_lock", acquire)
+            hook.prompt(99)
+            reserved.update(hook.handover())
+            assert reserved["launched"]
+
+        def observe_read(path):
             snapshot = read(path)
-            if path == guard.SPARMODUS_STATE_PATH and not lock.closed:
-                # B skipped handover. A reserves before B can write its stale snapshot.
-                assert not snapshot["keimling"]["launched"]
-                lock.close()
-                monkeypatch.setattr(guard, "_acquire_lock", acquire)
-                reserved.update(hook.prompt(99)[0]["keimling"])
-                assert reserved["launched"]
+            if not lock.closed and path == guard.SPARMODUS_STATE_PATH and timing == "after_read":
+                reserve_launch()
             return snapshot
 
-        monkeypatch.setattr(guard, "_read_json", finish_a_after_b_reads)
+        def observe_write(path, data):
+            if not lock.closed and path == guard.SPARMODUS_STATE_PATH and timing == "before_write":
+                reserve_launch()
+            return save(path, data)
+
+        monkeypatch.setattr(guard, "_read_json", observe_read)
+        monkeypatch.setattr(guard, "_atomic_write_json", observe_write)
         state, msg = hook.prompt(97)
+    assert "keimling" not in state
     assert ("OSError" if lock_error else "gesperrt") in msg and "NOTAUS" in msg
     assert state["mode"] == "notaus" and "97%" in state["reason"]
-    assert state["keimling"] == reserved
+    assert hook.handover() == reserved
     assert guard._read_json(guard.GUARD_STATE_PATH)["sessions"]["test"]["last_stage"] == 3
     hook.prompt(99)
     hook.spawn.assert_called_once()
@@ -404,7 +477,8 @@ def test_timed_out_prompt_cannot_overwrite_concurrent_launch(hook, monkeypatch, 
 
 def test_custom_role_and_trigger_on_five_hour_window(hook):
     hook.cfg.update(role="ROUTER", prepare_at_used_pct=93, trigger_used_pct=96)
-    assert hook.prompt(0, 93)[0]["keimling"]["window"] == "five_hour"
+    hook.prompt(0, 93)
+    assert hook.handover()["window"] == "five_hour"
     hook.complete()
     state, msg = hook.prompt(0, 96)
     assert state["mode"] == "notaus" and "ROUTER" in msg

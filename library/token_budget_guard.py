@@ -3,9 +3,9 @@
 token_budget_statusline.py und faehrt das Sparmodus-System (Ticket
 T-20260824-552689035, -733240216, -643372292, T-20261115-791506015).
 
-MODUS-FELD (~/.claude/state/sparmodus_state.json, EINZIGE Zustandsdatei
-fuer das gesamte System -- keine Parallel-Standards):
+MODUS-FELD (~/.claude/state/sparmodus_state.json):
   mode: "off" | "manual-spar" | "auto-spar" | "notaus"
+Nur der Sperrinhaber liest und schreibt die separate Übergabe in keimling_handover.json.
 
 VERHALTEN JE MODUS:
 - "off": rein ADVISORY. Der Hook meldet Stufenuebergaenge (Kurztext ab
@@ -58,6 +58,7 @@ HOOKS_DIR = os.path.join(os.path.expanduser("~"), ".claude", "hooks")
 BRIDGE_PATH = os.path.join(STATE_DIR, "token_budget.json")
 GUARD_STATE_PATH = os.path.join(STATE_DIR, "token_budget_guard_state.json")
 SPARMODUS_STATE_PATH = os.path.join(STATE_DIR, "sparmodus_state.json")
+KEIMLING_HANDOVER_PATH = os.path.join(STATE_DIR, "keimling_handover.json")
 CONFIG_PATH = os.path.join(HOOKS_DIR, "token_budget_config.json")
 
 DEFAULT_THRESHOLDS = {
@@ -198,12 +199,9 @@ def _recipient(providers: list, now: float) -> tuple[str, str, str]:
     return fallback or ("", "", reason)
 
 
-def _save_seed(state: dict, seed: dict) -> None:
-    # A prompt that timed out on the lock may already have escalated the mode.
-    current = _read_json(SPARMODUS_STATE_PATH) or state
-    if not _atomic_write_json(SPARMODUS_STATE_PATH, {**current, "keimling": seed}):
+def _save_seed(seed: dict) -> None:
+    if not _atomic_write_json(KEIMLING_HANDOVER_PATH, seed):
         raise OSError("Keimling-Status nicht gespeichert")
-    state["keimling"] = seed
 
 
 def _display_command(args: list[str]) -> str:
@@ -219,7 +217,7 @@ def _spawn_keimling(argv: list[str]) -> None:
     )
 
 
-def _prepare_pending(state: dict, seed: dict, cli: list[str], args: list[str], now: float) -> str:
+def _prepare_pending(previous: dict, seed: dict, cli: list[str], args: list[str], now: float) -> str:
     """Reserve each attempt before spawning, including the single permitted retry."""
     attempts = seed.get("prepare_attempts", 0)
     if attempts and now - seed["prepare_started_at"] < PREPARE_RETRY_SECONDS:
@@ -228,13 +226,13 @@ def _prepare_pending(state: dict, seed: dict, cli: list[str], args: list[str], n
         hint = "Keimling-Paket fehlt nach zwei Versuchen. Bitte manuell prüfen."
     else:
         seed.update(prepare_attempts=attempts + 1, prepare_started_at=now)
-        _save_seed(state, seed)
+        _save_seed(seed)
         resume = (f"Übernimm die Rolle {seed['role']}. Lies den jüngsten RESUME-Punkt des Vorgängers "
                   "mit usmc recent und prüfe dann den Ticketbaum.")
         _spawn_keimling([*cli, "prepare", *args, "--session-name", seed["source"], "--resume", resume])
         return f"Keimling-Vorbereitung angefordert (Versuch {attempts + 1}). Bisherige Schwellen gelten."
-    if seed != state.get("keimling"):
-        _save_seed(state, seed)
+    if seed != previous:
+        _save_seed(seed)
     return f"{hint} Bisherige Schwellen gelten."
 
 
@@ -251,7 +249,7 @@ def _packet_valid(folder: Path, manifest: dict, role: str) -> bool:
     return hashlib.sha256(combined).hexdigest() == manifest["packet_sha256"]
 
 
-def _handover(cfg: dict, state: dict, windows: list, session_id: str) -> tuple[bool, str]:
+def _handover(cfg: dict, windows: list, session_id: str) -> tuple[bool, str]:
     """Return whether the trigger replaces the original thresholds, plus prompt context."""
     prepare, trigger = cfg["prepare_at_used_pct"], cfg["trigger_used_pct"]
     if (type(prepare) not in (int, float) or type(trigger) not in (int, float)
@@ -267,7 +265,7 @@ def _handover(cfg: dict, state: dict, windows: list, session_id: str) -> tuple[b
 
     role = cfg["role"]
     cli = [sys.executable, "-X", "utf8", cfg["script"]]
-    seed = state.get("keimling") or {}
+    seed = _read_json(KEIMLING_HANDOVER_PATH)
     # Share one handover across overlapping limits, even when the higher one changes.
     covered = {key: value for _, key, value in active}
     if seed.get("role") != role or not any(
@@ -287,11 +285,12 @@ def _handover(cfg: dict, state: dict, windows: list, session_id: str) -> tuple[b
         hint = ""
         if now - seed.get("launched_at", 0) > ACK_TIMEOUT_SECONDS:
             ack = _read_json(os.path.join(folder, "ACK.json"))
-            if ack.get("status") != "accepted":
+            if (ack.get("status") != "accepted" or not manifest.get("packet_sha256")
+                    or ack.get("packet_hash") != manifest["packet_sha256"]):
                 updated["ready"] = False
                 hint = "Keimling-Start ohne Annahme. Bisherige Schwellen gelten. Kein erneuter Start."
         if updated != seed:
-            _save_seed(state, updated)
+            _save_seed(updated)
         return updated["ready"], hint
 
     provider, model, budget = _recipient(cfg["providers"], now)
@@ -300,10 +299,10 @@ def _handover(cfg: dict, state: dict, windows: list, session_id: str) -> tuple[b
     updated.update(provider=provider, model=model, budget=budget)
     args = ["--role", role, "--seed-dir", folder]
     if not manifest:
-        return False, _prepare_pending(state, updated, cli, args, now)
-    changed = updated != state.get("keimling")
+        return False, _prepare_pending(seed, updated, cli, args, now)
+    changed = updated != seed
     if changed:
-        _save_seed(state, updated)
+        _save_seed(updated)
     if not updated["ready"]:
         reason = "hat eine andere Rolle" if manifest.get("role") != role else "ist unvollständig oder beschädigt"
         return False, f"Keimling-Paket {reason}. Bisherige Schwellen gelten."
@@ -317,12 +316,12 @@ def _handover(cfg: dict, state: dict, windows: list, session_id: str) -> tuple[b
 
     # Reserve the launch before spawning. The skill owns the role lease and creates
     # the interactive COMA console. A returned Popen is no proof of acceptance.
-    _save_seed(state, {**updated, "launched": True, "launched_at": time.time()})
+    _save_seed({**updated, "launched": True, "launched_at": time.time()})
     try:
         _spawn_keimling([*cli, "launch", "--yes", "--provider", provider, "--model", model,
                          "--name", f"{role}-{provider.upper()}", *args, "--holder", updated["source"]])
     except Exception:
-        _save_seed(state, updated)
+        _save_seed(updated)
         raise
     verify = _display_command([*cli, "verify", *args])
     return True, (f"Keimling-Start für {provider} angefordert (Budget {budget}). Prüfe mit {verify} "
@@ -596,8 +595,8 @@ def main() -> int:
             if not script.is_absolute() or not script.is_file():
                 return _run_guard()
             cfg["script"] = str(script)
-            # Lock across read, prepare, launch and mode transitions. The empty
-            # lock file stores no state and the OS releases it on process exit.
+            # Only the lock holder passes cfg to the guard. Other prompts can
+            # still change the mode without touching the handover file.
             lock = stack.enter_context(open(SPARMODUS_STATE_PATH + ".lock", "a+b"))
             acquired = _acquire_lock(lock)
         except Exception as exc:
@@ -645,7 +644,7 @@ def _run_guard(cfg: dict | None = None, hint: str = "") -> int:
 
     if cfg:
         try:
-            ready, hint = _handover(cfg, sparmodus_state, [
+            ready, hint = _handover(cfg, [
                 (used_5h, "five_hour", resets_5h), (used_7d, "seven_day", resets_7d),
             ], session_id)
             if ready and mode != "notaus":
@@ -758,10 +757,6 @@ def _run_guard(cfg: dict | None = None, hint: str = "") -> int:
                     "erholt) -> Modus 'off'. session_override in "
                     "orchestrator/config.json zuruecksetzen, sofern gesetzt."
                 )
-            # Only the lock holder owns the seed. Never copy it from our initial snapshot.
-            current = _read_json(SPARMODUS_STATE_PATH)
-            if "keimling" in current:
-                sparmodus_state["keimling"] = current["keimling"]
             _atomic_write_json(SPARMODUS_STATE_PATH, sparmodus_state)
             mode = sparmodus_state["mode"]
         elif stage != last_stage or (stage >= 1 and prompt_count >= remind_every):
