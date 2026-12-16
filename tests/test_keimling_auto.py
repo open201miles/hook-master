@@ -286,6 +286,33 @@ def test_missing_recipient_after_prepare_restores_weekly_threshold(hook):
     hook.spawn.assert_not_called()
 
 
+@pytest.mark.parametrize("status", [None, "pending", "accepted"])
+def test_launch_requires_acceptance_after_ten_minutes_without_relaunch(hook, status):
+    hook.prompt(95)
+    hook.complete()
+    hook.clock.return_value += 20
+    state, _ = hook.prompt(99)
+    assert state["keimling"]["launched_at"] == hook.now + 20
+    # Recover first so the next 97% reading actually tests the weekly threshold.
+    assert hook.prompt(0)[0]["mode"] == "auto-spar"
+    hook.clock.return_value += 599
+    if status:
+        write(Path(hook.seed) / "ACK.json", {"status": status})
+    hook.clock.return_value += 1
+    state, msg = hook.prompt(97)
+    assert state["keimling"]["ready"] and state["mode"] == "auto-spar"
+    assert "Keimling-Start ohne Annahme" not in msg
+    hook.clock.return_value += 1
+    state, msg = hook.prompt(97)
+    accepted = status == "accepted"
+    assert state["keimling"]["ready"] is accepted
+    assert state["mode"] == ("auto-spar" if accepted else "notaus")
+    assert ("Keimling-Start ohne Annahme" in msg) is not accepted
+    assert hook.prompt(99)[0]["keimling"]["launched"]
+    hook.prepare.assert_called_once()
+    hook.spawn.assert_called_once()
+
+
 def test_concurrent_prompt_cannot_prepare_or_launch_again(hook):
     nested = []
 
@@ -296,9 +323,9 @@ def test_concurrent_prompt_cannot_prepare_or_launch_again(hook):
     hook.prepare.side_effect = concurrent
     hook.prompt(95)
     state, msg = nested[0]
-    assert "gesperrt" in msg and "NOTAUS" in msg and state["mode"] == "auto-spar"
+    assert "gesperrt" in msg and "NOTAUS" in msg and state["mode"] == "notaus"
     assert 0 < hook.guard.time.monotonic() <= 2
-    assert "bereits gesetzt" not in msg
+    assert "bereits gesetzt" in msg
     assert not state["keimling"]["ready"]
     hook.complete()
     assert "verify" in hook.prompt(99)[1]
@@ -317,31 +344,60 @@ def test_prompt_retries_after_short_lock_conflict(hook):
     hook.prepare.assert_called_once()
 
 
-def test_timed_out_prompt_cannot_overwrite_concurrent_launch(hook, monkeypatch):
+def test_persistent_lock_error_still_writes_notaus(hook, monkeypatch):
+    guard = hook.guard
+    monkeypatch.setattr(guard, "_acquire_lock", Mock(side_effect=PermissionError))
+    for week, mode in [(97, "notaus"), (0, "auto-spar"), (99, "notaus")]:
+        state, msg = hook.prompt(week)
+        assert "PermissionError" in msg and state["mode"] == mode
+        assert guard._read_json(guard.GUARD_STATE_PATH)["sessions"]["test"]["last_mode"] == mode
+    hook.prepare.assert_not_called()
+    hook.spawn.assert_not_called()
+
+
+def test_slow_recipient_check_keeps_concurrent_notaus(hook, monkeypatch):
+    guard = hook.guard
+    recipient = guard._recipient
+
+    def delayed_recipient(*args):
+        assert hook.prompt(97)[0]["mode"] == "notaus"
+        return recipient(*args)
+
+    monkeypatch.setattr(guard, "_recipient", delayed_recipient)
+    state, _ = hook.prompt(95)
+    assert state["mode"] == "notaus" and state["keimling"]["prepare_attempts"] == 1
+
+
+@pytest.mark.parametrize("lock_error", [False, True], ids=["timeout", "error"])
+def test_timed_out_prompt_cannot_overwrite_concurrent_launch(hook, monkeypatch, lock_error):
     hook.prompt(95)
     hook.complete()
     guard = hook.guard
     read = guard._read_json
-    paths = [Path(guard.SPARMODUS_STATE_PATH), Path(guard.GUARD_STATE_PATH)]
-    reserved = []
+    reserved = {}
     with open(guard.SPARMODUS_STATE_PATH + ".lock", "a+b") as lock:
         assert guard._acquire_lock(lock)
+        acquire = guard._acquire_lock
+        if lock_error:
+            monkeypatch.setattr(guard, "_acquire_lock", Mock(side_effect=OSError))
 
         def finish_a_after_b_reads(path):
             snapshot = read(path)
             if path == guard.SPARMODUS_STATE_PATH and not lock.closed:
-                # B has timed out. A saves its reservation before B can write its stale snapshot.
+                # B skipped handover. A reserves before B can write its stale snapshot.
                 assert not snapshot["keimling"]["launched"]
                 lock.close()
-                assert hook.prompt(99)[0]["keimling"]["launched"]
-                reserved.extend(p.read_bytes() for p in paths)
+                monkeypatch.setattr(guard, "_acquire_lock", acquire)
+                reserved.update(hook.prompt(99)[0]["keimling"])
+                assert reserved["launched"]
             return snapshot
 
         monkeypatch.setattr(guard, "_read_json", finish_a_after_b_reads)
         state, msg = hook.prompt(97)
-    assert "gesperrt" in msg and "STUFE 3" in msg
-    assert [p.read_bytes() for p in paths] == reserved
-    assert state["keimling"]["launched"]
+    assert ("OSError" if lock_error else "gesperrt") in msg and "NOTAUS" in msg
+    assert state["mode"] == "notaus" and "97%" in state["reason"]
+    assert state["keimling"] == reserved
+    assert guard._read_json(guard.GUARD_STATE_PATH)["sessions"]["test"]["last_stage"] == 3
     hook.prompt(99)
     hook.spawn.assert_called_once()
 

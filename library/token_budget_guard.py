@@ -80,6 +80,7 @@ FIVE_HOUR_SECONDS = 5 * 60 * 60
 CODEX_SESSIONS = Path.home() / ".codex" / "sessions"
 KEIMLING_DIR = Path.home() / ".keimling"
 PREPARE_RETRY_SECONDS = 120
+ACK_TIMEOUT_SECONDS = 10 * 60
 LOCK_TIMEOUT_SECONDS = 2.0
 CODEX_MAX_USED = {300: 70, 10080: 80}
 DEFAULT_KEIMLING = {
@@ -198,7 +199,9 @@ def _recipient(providers: list, now: float) -> tuple[str, str, str]:
 
 
 def _save_seed(state: dict, seed: dict) -> None:
-    if not _atomic_write_json(SPARMODUS_STATE_PATH, {**state, "keimling": seed}):
+    # A prompt that timed out on the lock may already have escalated the mode.
+    current = _read_json(SPARMODUS_STATE_PATH) or state
+    if not _atomic_write_json(SPARMODUS_STATE_PATH, {**current, "keimling": seed}):
         raise OSError("Keimling-Status nicht gespeichert")
     state["keimling"] = seed
 
@@ -280,10 +283,16 @@ def _handover(cfg: dict, state: dict, windows: list, session_id: str) -> tuple[b
     updated = {**seed, "windows": {**seed.get("windows", {}), **covered},
                "ready": _packet_valid(Path(folder), manifest, role)}
     if seed.get("launched"):
-        # A damaged packet must never invalidate a launch reservation.
+        # Keep the reservation even if the child failed after Popen returned.
+        hint = ""
+        if now - seed.get("launched_at", 0) > ACK_TIMEOUT_SECONDS:
+            ack = _read_json(os.path.join(folder, "ACK.json"))
+            if ack.get("status") != "accepted":
+                updated["ready"] = False
+                hint = "Keimling-Start ohne Annahme. Bisherige Schwellen gelten. Kein erneuter Start."
         if updated != seed:
             _save_seed(state, updated)
-        return updated["ready"], ""
+        return updated["ready"], hint
 
     provider, model, budget = _recipient(cfg["providers"], now)
     if not provider:
@@ -308,7 +317,7 @@ def _handover(cfg: dict, state: dict, windows: list, session_id: str) -> tuple[b
 
     # Reserve the launch before spawning. The skill owns the role lease and creates
     # the interactive COMA console. A returned Popen is no proof of acceptance.
-    _save_seed(state, {**updated, "launched": True})
+    _save_seed(state, {**updated, "launched": True, "launched_at": time.time()})
     try:
         _spawn_keimling([*cli, "launch", "--yes", "--provider", provider, "--model", model,
                          "--name", f"{role}-{provider.upper()}", *args, "--holder", updated["source"]])
@@ -389,8 +398,8 @@ def _default_sparmodus_state() -> dict:
 
 
 def _preserve_park_fields(previous: dict, current: dict) -> dict:
-    """Keep park ownership and handover identity across mode transitions."""
-    for key in ("paused_goals", "paused_agents", "keimling"):
+    """Keep park ownership across mode transitions."""
+    for key in ("paused_goals", "paused_agents"):
         if key in previous:
             current[key] = previous[key]
     return current
@@ -592,15 +601,13 @@ def main() -> int:
             lock = stack.enter_context(open(SPARMODUS_STATE_PATH + ".lock", "a+b"))
             acquired = _acquire_lock(lock)
         except Exception as exc:
-            # A persistent misconfiguration must not freeze the guard read-only:
-            # notaus escalation still has to be written, as without keimling.
             return _run_guard(hint=f"Keimling nicht verfügbar ({type(exc).__name__}).")
         if not acquired:
-            return _run_guard(hint="Keimling-Status gesperrt. Keine parallele Übergabe.", read_only=True)
+            return _run_guard(hint="Keimling-Status gesperrt. Keine parallele Übergabe.")
         return _run_guard(cfg)
 
 
-def _run_guard(cfg: dict | None = None, hint: str = "", *, read_only: bool = False) -> int:
+def _run_guard(cfg: dict | None = None, hint: str = "") -> int:
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw) if raw.strip() else {}
@@ -636,7 +643,7 @@ def _run_guard(cfg: dict | None = None, hint: str = "", *, read_only: bool = Fal
         sparmodus_state = _default_sparmodus_state()
     mode = sparmodus_state.get("mode") or "off"
 
-    if cfg and not read_only:
+    if cfg:
         try:
             ready, hint = _handover(cfg, sparmodus_state, [
                 (used_5h, "five_hour", resets_5h), (used_7d, "seven_day", resets_7d),
@@ -650,12 +657,6 @@ def _run_guard(cfg: dict | None = None, hint: str = "", *, read_only: bool = Fal
     stage_5h = five_hour_stage_raw if five_hour_stage_raw is not None else 0
     stage_7d = _stage_for(used_7d, weekly_thresholds) if used_7d is not None else 0
     stage = max(stage_5h, stage_7d)
-
-    if read_only:
-        # Never persist a snapshot read without the lock or claim a mode transition.
-        label = ("Normalbetrieb", "Kurztext", "Sparmodus", "NOTAUS")[stage]
-        return _emit(f"TOKEN-BUDGET STUFE {stage} ({label}), {_stands_summary(used_5h, used_7d)}. "
-                     f"{hint} Nur geprüft, kein Zustand gespeichert.")
 
     if stage_7d > stage_5h:
         resets_at = resets_7d
@@ -757,6 +758,10 @@ def _run_guard(cfg: dict | None = None, hint: str = "", *, read_only: bool = Fal
                     "erholt) -> Modus 'off'. session_override in "
                     "orchestrator/config.json zuruecksetzen, sofern gesetzt."
                 )
+            # Only the lock holder owns the seed. Never copy it from our initial snapshot.
+            current = _read_json(SPARMODUS_STATE_PATH)
+            if "keimling" in current:
+                sparmodus_state["keimling"] = current["keimling"]
             _atomic_write_json(SPARMODUS_STATE_PATH, sparmodus_state)
             mode = sparmodus_state["mode"]
         elif stage != last_stage or (stage >= 1 and prompt_count >= remind_every):
