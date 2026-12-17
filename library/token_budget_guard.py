@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import shlex
 import shutil
@@ -199,6 +200,34 @@ def _recipient(providers: list, now: float) -> tuple[str, str, str]:
     return fallback or ("", "", reason)
 
 
+def _valid_timestamp(value: Any) -> bool:
+    return type(value) in (int, float) and math.isfinite(value) and value > 0
+
+
+def _load_seed() -> dict:
+    """Only absence permits a fresh start. Propagate read errors to the ordinary guard."""
+    try:
+        handle = open(KEIMLING_HANDOVER_PATH, encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    with handle:
+        seed = json.load(handle)
+    if (not isinstance(seed, dict) or not isinstance(seed.get("launched"), bool)
+            or not isinstance(seed.get("ready"), bool)
+            or not all(isinstance(seed.get(k), str) and seed[k] for k in ("seed_dir", "role", "source"))
+            or not isinstance(seed.get("windows"), dict) or not seed["windows"]
+            or not all(_valid_timestamp(t) for t in seed["windows"].values())):
+        raise ValueError("Ungültige Keimling-Übergabe")
+    if seed["launched"]:
+        if (not _valid_timestamp(seed.get("launched_at")) or not _valid_timestamp(seed.get("hold_until"))
+                or seed["hold_until"] <= seed["launched_at"]
+                or seed["hold_until"] != max(seed["windows"].values())):
+            raise ValueError("Ungültige Keimling-Startreservierung")
+    elif "hold_until" in seed or "launched_at" in seed:
+        raise ValueError("Widersprüchliche Keimling-Startreservierung")
+    return seed
+
+
 def _save_seed(seed: dict) -> None:
     if not _atomic_write_json(KEIMLING_HANDOVER_PATH, seed):
         raise OSError("Keimling-Status nicht gespeichert")
@@ -249,6 +278,25 @@ def _packet_valid(folder: Path, manifest: dict, role: str) -> bool:
     return hashlib.sha256(combined).hexdigest() == manifest["packet_sha256"]
 
 
+def _check_launch(seed: dict, role: str, now: float) -> tuple[bool, str]:
+    """Recheck readiness without changing the reserved windows or their deadline."""
+    if seed["role"] != role:
+        return False, "Keimling-Start für eine andere Rolle reserviert. Bisherige Schwellen gelten."
+    folder = Path(seed["seed_dir"])
+    manifest = _read_json(folder / "manifest.json")
+    ready = _packet_valid(folder, manifest, role)
+    hint = ""
+    if now - seed["launched_at"] > ACK_TIMEOUT_SECONDS:
+        ack = _read_json(folder / "ACK.json")
+        if (ack.get("status") != "accepted" or ack.get("role") != role
+                or not manifest.get("packet_sha256") or ack.get("packet_hash") != manifest["packet_sha256"]):
+            ready = False
+            hint = "Keimling-Start ohne Annahme. Bisherige Schwellen gelten. Kein erneuter Start."
+    if ready != seed.get("ready"):
+        _save_seed({**seed, "ready": ready})
+    return ready, hint
+
+
 def _handover(cfg: dict, windows: list, session_id: str) -> tuple[bool, str]:
     """Return whether the trigger replaces the original thresholds, plus prompt context."""
     prepare, trigger = cfg["prepare_at_used_pct"], cfg["trigger_used_pct"]
@@ -259,13 +307,18 @@ def _handover(cfg: dict, windows: list, session_id: str) -> tuple[bool, str]:
     if not active:
         return False, ""
     now = time.time()
-    used, name, reset = max(active)
-    if type(reset) not in (int, float) or not reset > now or not used <= 100:
+    if any(not _valid_timestamp(t) or t <= now or pct > 100 for pct, _, t in active):
         return False, "Keimling ohne gültiges Budgetfenster. Bisherige Schwellen gelten."
 
     role = cfg["role"]
+    seed = _load_seed()
+    if seed.get("launched"):
+        if seed["hold_until"] > now:
+            return _check_launch(seed, role, now)
+        seed = {}
+
+    used, name, reset = max(active)
     cli = [sys.executable, "-X", "utf8", cfg["script"]]
-    seed = _read_json(KEIMLING_HANDOVER_PATH)
     # Share one handover across overlapping limits, even when the higher one changes.
     covered = {key: value for _, key, value in active}
     if seed.get("role") != role or not any(
@@ -280,19 +333,6 @@ def _handover(cfg: dict, windows: list, session_id: str) -> tuple[bool, str]:
     manifest = _read_json(os.path.join(folder, "manifest.json"))
     updated = {**seed, "windows": {**seed.get("windows", {}), **covered},
                "ready": _packet_valid(Path(folder), manifest, role)}
-    if seed.get("launched"):
-        # Keep the reservation even if the child failed after Popen returned.
-        hint = ""
-        if now - seed.get("launched_at", 0) > ACK_TIMEOUT_SECONDS:
-            ack = _read_json(os.path.join(folder, "ACK.json"))
-            if (ack.get("status") != "accepted" or not manifest.get("packet_sha256")
-                    or ack.get("packet_hash") != manifest["packet_sha256"]):
-                updated["ready"] = False
-                hint = "Keimling-Start ohne Annahme. Bisherige Schwellen gelten. Kein erneuter Start."
-        if updated != seed:
-            _save_seed(updated)
-        return updated["ready"], hint
-
     provider, model, budget = _recipient(cfg["providers"], now)
     if not provider:
         return False, f"Keimling ausgesetzt ({budget}). Bisherige Schwellen gelten."
@@ -316,7 +356,12 @@ def _handover(cfg: dict, windows: list, session_id: str) -> tuple[bool, str]:
 
     # Reserve the launch before spawning. The skill owns the role lease and creates
     # the interactive COMA console. A returned Popen is no proof of acceptance.
-    _save_seed({**updated, "launched": True, "launched_at": time.time()})
+    launched_at = time.time()
+    if min(covered.values()) <= launched_at:
+        return False, "Keimling-Budgetfenster abgelaufen. Bisherige Schwellen gelten."
+    # Freeze exactly the windows active at launch, excluding earlier preparation snapshots.
+    _save_seed({**updated, "launched": True, "launched_at": launched_at,
+                "windows": covered, "hold_until": max(covered.values())})
     try:
         _spawn_keimling([*cli, "launch", "--yes", "--provider", provider, "--model", model,
                          "--name", f"{role}-{provider.upper()}", *args, "--holder", updated["source"]])

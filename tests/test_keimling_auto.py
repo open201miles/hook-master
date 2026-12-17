@@ -158,8 +158,95 @@ def test_prepare_refresh_and_launch_once_across_transitions(hook):
     assert argv[argv.index("--seed-dir") + 1] == hook.seed
     assert hook.spawn.call_args.kwargs["start_new_session"] == (os.name != "nt")
     hook.prompt(0)
+    hook.clock.return_value = hook.now + 3999
+    hook.prompt(95, reset=hook.now + 9000)
+    hook.prepare.assert_called_once()
+    hook.clock.return_value += 1
     hook.prompt(95, reset=hook.now + 9000)
     assert hook.prepare.call_count == 2
+
+
+def test_missing_week_cannot_replace_launch_reservation(hook):
+    hook.prompt(95)
+    hook.complete()
+    hook.prompt(99)
+    reserved = hook.handover()
+    hook.prompt(None, short=96, reset=None)
+    hook.prompt(99)
+    hook.spawn.assert_called_once()
+    hook.prepare.assert_called_once()
+    assert hook.handover() == reserved
+
+
+def test_hold_covers_longest_active_window_even_after_role_change(hook):
+    hook.prompt(96, short=99)
+    hook.complete()
+    hook.prompt(96, short=99)
+    reserved = hook.handover()
+    assert reserved["hold_until"] == hook.now + 4000
+    hook.clock.return_value += 901
+    hook.cfg["role"] = "ROUTER"
+    hook.prompt(99)
+    assert hook.handover() == reserved
+    hook.prepare.assert_called_once()
+    hook.spawn.assert_called_once()
+
+
+def test_transient_handover_read_error_preserves_reservation(hook, monkeypatch):
+    hook.prompt(95)
+    hook.complete()
+    hook.prompt(99)
+    hook.prompt(0)
+    guard = hook.guard
+    path = Path(guard.KEIMLING_HANDOVER_PATH)
+    before = path.read_bytes()
+    save = Mock(wraps=guard._save_seed)
+    monkeypatch.setattr(guard, "_save_seed", save)
+
+    def deny_read(filename, *args, **kwargs):
+        if filename == guard.KEIMLING_HANDOVER_PATH:
+            raise PermissionError
+        return open(filename, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(guard, "open", deny_read, raising=False)
+        state, msg = hook.prompt(97)
+        assert state["mode"] == "notaus" and "PermissionError" in msg
+        hook.prompt(99)
+    assert path.read_bytes() == before
+    save.assert_not_called()
+    hook.prompt(99)
+    hook.prepare.assert_called_once()
+    hook.spawn.assert_called_once()
+
+
+@pytest.mark.parametrize("content", ["{", "[]", "{}", '{"launched": true}'])
+def test_invalid_handover_is_never_replaced(hook, content):
+    path = Path(hook.guard.KEIMLING_HANDOVER_PATH)
+    path.write_text(content, encoding="utf-8")
+    state, msg = hook.prompt(97)
+    assert state["mode"] == "notaus" and "Keimling-Fehler" in msg
+    assert path.read_text(encoding="utf-8") == content
+    hook.prepare.assert_not_called()
+    hook.spawn.assert_not_called()
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_invalid_deadline_does_not_release_reservation(hook, missing):
+    hook.prompt(95)
+    hook.complete()
+    hook.prompt(99)
+    reserved = hook.handover()
+    if missing:
+        del reserved["hold_until"]
+    else:
+        reserved["hold_until"] = hook.now + 1
+    write(hook.guard.KEIMLING_HANDOVER_PATH, reserved)
+    hook.clock.return_value += 2
+    assert "Keimling-Fehler" in hook.prompt(99)[1]
+    assert hook.handover() == reserved
+    hook.prepare.assert_called_once()
+    hook.spawn.assert_called_once()
 
 
 @pytest.mark.parametrize("short,week", [(70.1, 50), (25, 80.1)])
@@ -299,8 +386,11 @@ def test_missing_recipient_after_prepare_restores_weekly_threshold(hook):
     hook.spawn.assert_not_called()
 
 
-@pytest.mark.parametrize("status", [None, "pending", "accepted"])
-def test_launch_requires_acceptance_after_ten_minutes_without_relaunch(hook, status):
+@pytest.mark.parametrize("status,role", [
+    (None, None), ("pending", "TICKET-MASTER"), ("accepted", "TICKET-MASTER"),
+    ("accepted", "OTHER"), ("accepted", None),
+])
+def test_launch_requires_acceptance_after_ten_minutes_without_relaunch(hook, status, role):
     hook.prompt(95)
     hook.complete()
     hook.clock.return_value += 20
@@ -312,14 +402,17 @@ def test_launch_requires_acceptance_after_ten_minutes_without_relaunch(hook, sta
     if status:
         folder = Path(hook.seed)
         manifest = hook.guard._read_json(folder / "manifest.json")
-        write(folder / "ACK.json", {"status": status, "packet_hash": manifest["packet_sha256"]})
+        ack = {"status": status, "packet_hash": manifest["packet_sha256"]}
+        if role:
+            ack["role"] = role
+        write(folder / "ACK.json", ack)
     hook.clock.return_value += 1
     state, msg = hook.prompt(97)
     assert hook.handover()["ready"] and state["mode"] == "auto-spar"
     assert "Keimling-Start ohne Annahme" not in msg
     hook.clock.return_value += 1
     state, msg = hook.prompt(97)
-    accepted = status == "accepted"
+    accepted = status == "accepted" and role == "TICKET-MASTER"
     assert hook.handover()["ready"] is accepted
     assert state["mode"] == ("auto-spar" if accepted else "notaus")
     assert ("Keimling-Start ohne Annahme" in msg) is not accepted
@@ -336,7 +429,7 @@ def test_refresh_requires_ack_for_current_packet(hook, old_hash):
     hook.prompt(99)
     folder = Path(hook.seed)
     original = hook.guard._read_json(folder / "manifest.json")["packet_sha256"]
-    ack = {"status": "accepted"}
+    ack = {"status": "accepted", "role": "TICKET-MASTER"}
     if old_hash:
         ack["packet_hash"] = original
     write(folder / "ACK.json", ack)
@@ -398,6 +491,8 @@ def test_prompt_retries_after_short_lock_conflict(hook):
 def test_persistent_lock_failure_writes_notaus_without_handover_access(hook, monkeypatch, lock_error):
     guard = hook.guard
     write(guard.KEIMLING_HANDOVER_PATH, {"launched": True})
+    load_seed = Mock(wraps=guard._load_seed)
+    monkeypatch.setattr(guard, "_load_seed", load_seed)
     read = Mock(wraps=guard._read_json)
     save = Mock(wraps=guard._atomic_write_json)
     monkeypatch.setattr(guard, "_read_json", read)
@@ -408,6 +503,7 @@ def test_persistent_lock_failure_writes_notaus_without_handover_access(hook, mon
         state, msg = hook.prompt(week)
         assert ("PermissionError" if lock_error else "gesperrt") in msg and state["mode"] == mode
         assert guard._read_json(guard.GUARD_STATE_PATH)["sessions"]["test"]["last_mode"] == mode
+    load_seed.assert_not_called()
     for call in read.call_args_list + save.call_args_list:
         assert call.args[0] != guard.KEIMLING_HANDOVER_PATH
     hook.prepare.assert_not_called()
