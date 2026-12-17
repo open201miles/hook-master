@@ -719,7 +719,11 @@ def _run_guard(cfg: dict | None = None, hint: str = "") -> int:
                 (used_5h, "five_hour", resets_5h), (used_7d, "seven_day", resets_7d),
             ], session_id)
             if ready and mode != "notaus":
-                thresholds["notaus_used_pct"] = weekly_thresholds["notaus_used_pct"] = cfg["trigger_used_pct"]
+                covered_windows = _load_seed().get("windows", {})
+                if "five_hour" in covered_windows:
+                    thresholds["notaus_used_pct"] = cfg["trigger_used_pct"]
+                if "seven_day" in covered_windows:
+                    weekly_thresholds["notaus_used_pct"] = cfg["trigger_used_pct"]
         except Exception as exc:
             hint = f"Keimling-Fehler ({type(exc).__name__}). Bisherige Schwellen gelten."
 

@@ -677,6 +677,31 @@ def test_custom_role_and_trigger_on_five_hour_window(hook):
     assert "ROUTER-CODEX" in hook.spawn.call_args.args[0]
 
 
+@pytest.mark.parametrize(
+    ("covered", "expected_5h", "expected_week"),
+    [
+        ({"five_hour": 99}, 99, 97),
+        ({"seven_day": 99}, 99, 99),
+        ({"five_hour": 99, "seven_day": 99}, 99, 99),
+    ],
+    ids=["five-hour-only", "seven-day-only", "both-windows"],
+)
+def test_handover_thresholds_apply_only_to_covered_windows(
+    hook, monkeypatch, covered, expected_5h, expected_week
+):
+    monkeypatch.setattr(hook.guard, "_handover", Mock(return_value=(True, "")))
+    monkeypatch.setattr(hook.guard, "_load_seed", Mock(return_value={"windows": covered}))
+    stages = []
+
+    def stage_for(used, thresholds):
+        stages.append(thresholds["notaus_used_pct"])
+        return 0
+
+    monkeypatch.setattr(hook.guard, "_stage_for", stage_for)
+    hook.prompt(0)
+    assert stages == [expected_5h, expected_week]
+
+
 def test_no_dispatch_without_a_valid_window_id(hook):
     state, hint = hook.prompt(99, reset=None)
     assert "Budgetfenster" in hint and state["mode"] == "notaus"
