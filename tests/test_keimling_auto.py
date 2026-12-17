@@ -166,6 +166,76 @@ def test_prepare_refresh_and_launch_once_across_transitions(hook):
     assert hook.prepare.call_count == 2
 
 
+def test_prepared_week_survives_short_only_launch_and_reset(hook):
+    hook.prompt(98, short=96)
+    hook.complete()
+    hook.prompt(None, short=99, reset=None)
+    reserved = hook.handover()
+    hook.clock.return_value += 901
+    hook.prompt(99)
+    hook.prepare.assert_called_once()
+    hook.spawn.assert_called_once()
+    assert reserved["windows"] == {"seven_day": hook.now + 4000, "five_hour": hook.now + 900}
+    assert reserved["hold_until"] == hook.handover()["hold_until"] == hook.now + 4000
+
+
+@pytest.mark.parametrize("reset", [3000, 5000])
+def test_hold_uses_later_reset_from_preparation_and_launch(hook, reset):
+    hook.prompt(98, short=96)
+    hook.complete()
+    hook.prompt(99, short=96, reset=hook.now + reset)
+    assert hook.handover()["hold_until"] == hook.now + max(4000, reset)
+    hook.spawn.assert_called_once()
+
+
+def test_existing_packet_claim_is_never_overwritten(hook):
+    hook.prompt(95)
+    hook.complete()
+    claim = Path(hook.seed) / "LAUNCH.claimed"
+    claim.write_bytes(b"previous")
+    state, msg = hook.prompt(99)
+    assert "Paket bereits gestartet" in msg and state["mode"] == "notaus"
+    assert claim.read_bytes() == b"previous"
+    assert not hook.handover()["launched"]
+    hook.spawn.assert_not_called()
+
+
+def test_claim_creation_error_prevents_launch(hook, monkeypatch):
+    hook.prompt(95)
+    hook.complete()
+    original = os.open
+
+    def deny_claim(path, flags, *args, **kwargs):
+        if Path(path).name == "LAUNCH.claimed":
+            raise PermissionError
+        return original(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", deny_claim)
+    state, msg = hook.prompt(99)
+    assert "Paket bereits gestartet" in msg and state["mode"] == "notaus"
+    assert not hook.handover()["launched"]
+    hook.spawn.assert_not_called()
+
+
+def test_claim_precedes_spawn_and_survives_failed_start_and_lost_state(hook):
+    hook.prompt(95)
+    hook.complete()
+    claim = Path(hook.seed) / "LAUNCH.claimed"
+    observed = []
+
+    def fail_spawn(*args, **kwargs):
+        observed.append(json.loads(claim.read_text(encoding="utf-8")))
+        raise OSError
+
+    hook.spawn.side_effect = fail_spawn
+    hook.clock.return_value += 10
+    hook.prompt(99)
+    assert observed == [{"timestamp": hook.now + 10, "source": "claude:test"}]
+    Path(hook.guard.KEIMLING_HANDOVER_PATH).unlink()
+    assert "Paket bereits gestartet" in hook.prompt(99)[1]
+    hook.spawn.assert_called_once()
+
+
 def test_missing_week_cannot_replace_launch_reservation(hook):
     hook.prompt(95)
     hook.complete()

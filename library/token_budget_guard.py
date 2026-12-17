@@ -246,6 +246,13 @@ def _spawn_keimling(argv: list[str]) -> None:
     )
 
 
+def _claim_launch(folder: Path, timestamp: float, source: str) -> None:
+    """Consume the packet's single launch attempt, even if spawning later fails."""
+    fd = os.open(folder / "LAUNCH.claimed", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as claim:
+        json.dump({"timestamp": timestamp, "source": source}, claim)
+
+
 def _prepare_pending(previous: dict, seed: dict, cli: list[str], args: list[str], now: float) -> str:
     """Reserve each attempt before spawning, including the single permitted retry."""
     attempts = seed.get("prepare_attempts", 0)
@@ -331,8 +338,11 @@ def _handover(cfg: dict, windows: list, session_id: str) -> tuple[bool, str]:
                 "window": name, "resets_at": reset, "launched": False}
     folder = seed["seed_dir"]
     manifest = _read_json(os.path.join(folder, "manifest.json"))
-    updated = {**seed, "windows": {**seed.get("windows", {}), **covered},
-               "ready": _packet_valid(Path(folder), manifest, role)}
+    # A missing window or a shorter reset must not shorten the packet's reservation.
+    packet_windows = seed.get("windows", {}).copy()
+    for key, value in covered.items():
+        packet_windows[key] = max(packet_windows.get(key, value), value)
+    updated = {**seed, "windows": packet_windows, "ready": _packet_valid(Path(folder), manifest, role)}
     provider, model, budget = _recipient(cfg["providers"], now)
     if not provider:
         return False, f"Keimling ausgesetzt ({budget}). Bisherige Schwellen gelten."
@@ -359,9 +369,12 @@ def _handover(cfg: dict, windows: list, session_id: str) -> tuple[bool, str]:
     launched_at = time.time()
     if min(covered.values()) <= launched_at:
         return False, "Keimling-Budgetfenster abgelaufen. Bisherige Schwellen gelten."
-    # Freeze exactly the windows active at launch, excluding earlier preparation snapshots.
+    try:
+        _claim_launch(Path(folder), launched_at, updated["source"])
+    except OSError:
+        return False, "Keimling-Paket bereits gestartet oder Start nicht reservierbar. Bisherige Schwellen gelten."
     _save_seed({**updated, "launched": True, "launched_at": launched_at,
-                "windows": covered, "hold_until": max(covered.values())})
+                "hold_until": max(packet_windows.values())})
     try:
         _spawn_keimling([*cli, "launch", "--yes", "--provider", provider, "--model", model,
                          "--name", f"{role}-{provider.upper()}", *args, "--holder", updated["source"]])
