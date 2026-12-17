@@ -188,16 +188,37 @@ def test_hold_uses_later_reset_from_preparation_and_launch(hook, reset):
     hook.spawn.assert_called_once()
 
 
-def test_existing_packet_claim_is_never_overwritten(hook):
+@pytest.mark.parametrize("week", [96, 97, 98, 99])
+def test_existing_packet_claim_blocks_readiness_and_launch(hook, week):
     hook.prompt(95)
     hook.complete()
+    hook.prompt(96)
+    assert hook.handover()["ready"]
     claim = Path(hook.seed) / "LAUNCH.claimed"
     claim.write_bytes(b"previous")
-    state, msg = hook.prompt(99)
-    assert "Paket bereits gestartet" in msg and state["mode"] == "notaus"
+    state, msg = hook.prompt(week)
+    assert "Paket bereits gestartet" in msg
+    assert state["mode"] == ("notaus" if week >= 97 else "auto-spar")
     assert claim.read_bytes() == b"previous"
-    assert not hook.handover()["launched"]
+    assert not hook.handover()["launched"] and not hook.handover()["ready"]
     hook.spawn.assert_not_called()
+
+
+@pytest.mark.parametrize("elapsed", [1, 901], ids=["within-ack-window", "after-five-hour-reset"])
+def test_failed_spawn_keeps_weekly_notaus_across_missing_week(hook, elapsed):
+    hook.prompt(98, short=96)
+    hook.complete()
+    hook.spawn.side_effect = OSError("fake")
+    assert hook.prompt(None, short=99, reset=None)[0]["mode"] == "notaus"
+    hook.clock.return_value += elapsed
+    assert hook.prompt(None, short=0, reset=None)[0]["mode"] == "auto-spar"
+    assert hook.prompt(98)[0]["mode"] == "notaus"
+    hook.prompt(99)
+    seed = hook.handover()
+    assert seed["launched"] and seed["launch_failed"] and not seed["ready"]
+    assert seed["hold_until"] == hook.now + 4000
+    hook.prepare.assert_called_once()
+    hook.spawn.assert_called_once()
 
 
 def test_claim_creation_error_prevents_launch(hook, monkeypatch):
@@ -443,7 +464,12 @@ def test_failure_preserves_ordinary_notaus(hook, failure):
         hook.cfg["trigger_used_pct"] = 101
     state, hint = hook.prompt(99 if failure == "spawn" else 97)
     assert "Keimling-Fehler" in hint and "NOTAUS" in hint
-    assert state["mode"] == "notaus" and not hook.handover().get("launched")
+    assert state["mode"] == "notaus"
+    seed = hook.handover()
+    if failure == "spawn":
+        assert seed["launched"] and seed["launch_failed"] and not seed["ready"]
+    else:
+        assert not seed.get("launched")
 
 
 def test_missing_recipient_after_prepare_restores_weekly_threshold(hook):

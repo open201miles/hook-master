@@ -287,6 +287,8 @@ def _packet_valid(folder: Path, manifest: dict, role: str) -> bool:
 
 def _check_launch(seed: dict, role: str, now: float) -> tuple[bool, str]:
     """Recheck readiness without changing the reserved windows or their deadline."""
+    if seed.get("launch_failed"):
+        return False, "Keimling-Start fehlgeschlagen. Bisherige Schwellen gelten. Kein erneuter Start."
     if seed["role"] != role:
         return False, "Keimling-Start für eine andere Rolle reserviert. Bisherige Schwellen gelten."
     folder = Path(seed["seed_dir"])
@@ -337,6 +339,15 @@ def _handover(cfg: dict, windows: list, session_id: str) -> tuple[bool, str]:
         seed = {"seed_dir": str(folder), "role": role, "source": f"claude:{session_id}",
                 "window": name, "resets_at": reset, "launched": False}
     folder = seed["seed_dir"]
+    # Active launches were handled above. A claimed packet cannot be prepared or launched again.
+    try:
+        (Path(folder) / "LAUNCH.claimed").lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        if seed.get("ready"):
+            _save_seed({**seed, "ready": False})
+        return False, "Keimling-Paket bereits gestartet. Bisherige Schwellen gelten."
     manifest = _read_json(os.path.join(folder, "manifest.json"))
     # A missing window or a shorter reset must not shorten the packet's reservation.
     packet_windows = seed.get("windows", {}).copy()
@@ -372,14 +383,16 @@ def _handover(cfg: dict, windows: list, session_id: str) -> tuple[bool, str]:
     try:
         _claim_launch(Path(folder), launched_at, updated["source"])
     except OSError:
+        _save_seed({**updated, "ready": False})
         return False, "Keimling-Paket bereits gestartet oder Start nicht reservierbar. Bisherige Schwellen gelten."
-    _save_seed({**updated, "launched": True, "launched_at": launched_at,
-                "hold_until": max(packet_windows.values())})
+    reserved = {**updated, "launched": True, "launched_at": launched_at,
+                "hold_until": max(packet_windows.values())}
+    _save_seed(reserved)
     try:
         _spawn_keimling([*cli, "launch", "--yes", "--provider", provider, "--model", model,
                          "--name", f"{role}-{provider.upper()}", *args, "--holder", updated["source"]])
     except Exception:
-        _save_seed(updated)
+        _save_seed({**reserved, "launch_failed": True, "ready": False})
         raise
     verify = _display_command([*cli, "verify", *args])
     return True, (f"Keimling-Start für {provider} angefordert (Budget {budget}). Prüfe mit {verify} "
