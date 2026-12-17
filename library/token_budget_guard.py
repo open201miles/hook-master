@@ -3,9 +3,9 @@
 token_budget_statusline.py und faehrt das Sparmodus-System (Ticket
 T-20260824-552689035, -733240216, -643372292, T-20261115-791506015).
 
-MODUS-FELD (~/.claude/state/sparmodus_state.json, EINZIGE Zustandsdatei
-fuer das gesamte System -- keine Parallel-Standards):
+MODUS-FELD (~/.claude/state/sparmodus_state.json):
   mode: "off" | "manual-spar" | "auto-spar" | "notaus"
+Nur der Sperrinhaber liest und schreibt die separate Übergabe in keimling_handover.json.
 
 VERHALTEN JE MODUS:
 - "off": rein ADVISORY. Der Hook meldet Stufenuebergaenge (Kurztext ab
@@ -39,11 +39,19 @@ Schwellen konfigurierbar ueber ~/.claude/hooks/token_budget_config.json
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import os
+import shlex
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
+from contextlib import ExitStack
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 STATE_DIR = os.path.join(os.path.expanduser("~"), ".claude", "state")
@@ -51,6 +59,7 @@ HOOKS_DIR = os.path.join(os.path.expanduser("~"), ".claude", "hooks")
 BRIDGE_PATH = os.path.join(STATE_DIR, "token_budget.json")
 GUARD_STATE_PATH = os.path.join(STATE_DIR, "token_budget_guard_state.json")
 SPARMODUS_STATE_PATH = os.path.join(STATE_DIR, "sparmodus_state.json")
+KEIMLING_HANDOVER_PATH = os.path.join(STATE_DIR, "keimling_handover.json")
 CONFIG_PATH = os.path.join(HOOKS_DIR, "token_budget_config.json")
 
 DEFAULT_THRESHOLDS = {
@@ -70,6 +79,23 @@ DEFAULT_REMIND_EVERY_N_PROMPTS = 20
 MAX_PARK_AGE_SECONDS = 24 * 3600  # Altlasten aelter als 24h gelten als verwaist
 
 FIVE_HOUR_SECONDS = 5 * 60 * 60
+CODEX_SESSIONS = Path.home() / ".codex" / "sessions"
+KEIMLING_DIR = Path.home() / ".keimling"
+PREPARE_RETRY_SECONDS = 120
+ACK_TIMEOUT_SECONDS = 10 * 60
+LOCK_TIMEOUT_SECONDS = 2.0
+CODEX_MAX_USED = {300: 70, 10080: 80}
+DEFAULT_KEIMLING = {
+    "enabled": False,
+    "prepare_at_used_pct": 95,
+    "trigger_used_pct": 99,
+    "script": "~/.claude/skills/keimling/scripts/keimling.py",
+    "role": "TICKET-MASTER",
+    "providers": [
+        {"provider": "codex", "model": "gpt-6.3-astra"},
+        {"provider": "agy", "model": "Gemini 4 Carbon (High)"},
+    ],
+}
 
 
 def _ensure_utf8_stdio() -> None:
@@ -91,18 +117,286 @@ def _read_json(path: str) -> dict:
         return {}
 
 
-def _atomic_write_json(path: str, data: dict) -> None:
+def _atomic_write_json(path: str, data: dict) -> bool:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(data, handle, ensure_ascii=False, indent=2)
         os.replace(tmp_path, path)
+        return True
     except Exception:
         try:
             os.remove(tmp_path)
         except OSError:
             pass
+        return False
+
+
+def _codex_budget(now: float) -> str:
+    """A stale reading can still rule out a recipient until that window resets."""
+    try:
+        latest = max(CODEX_SESSIONS.rglob("rollout-*.jsonl"), key=lambda p: p.stat().st_mtime)
+        # Rollouts can be huge. Read only the tail, never forward conversation data.
+        with latest.open("rb") as stream:
+            size = stream.seek(0, os.SEEK_END)
+            stream.seek(max(0, size - 512 * 1024))
+            for line in reversed(stream.read().splitlines()):
+                if b'"rate_limits"' not in line:
+                    continue
+                event = json.loads(line)
+                limits = event["payload"].get("rate_limits")
+                if limits is None or limits.get("limit_id") not in (None, "codex"):
+                    continue
+                stamp = datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
+                if stamp.tzinfo is None or stamp.timestamp() > now:
+                    return "unknown"
+                fresh = now - stamp.timestamp() <= 600
+                seen = set()
+                for key in ("primary", "secondary"):
+                    window = limits.get(key)
+                    if window is None:
+                        continue
+                    if not isinstance(window, dict):
+                        fresh = False
+                        continue
+                    minutes = window.get("window_minutes")
+                    used = window.get("used_percent")
+                    reset = window.get("resets_at")
+                    if (type(minutes) not in (int, float) or minutes not in CODEX_MAX_USED
+                            or type(used) not in (int, float) or not 0 <= used <= 100
+                            or type(reset) not in (int, float) or not reset > now):
+                        fresh = False
+                        continue
+                    if used > CODEX_MAX_USED[minutes]:
+                        return "low"
+                    if minutes in seen:
+                        fresh = False
+                    seen.add(minutes)
+                return "ok" if fresh and seen else "unknown"
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        pass
+    return "unknown"
+
+
+def _recipient(providers: list, now: float) -> tuple[str, str, str]:
+    if not shutil.which("coma"):
+        return "", "", "coma fehlt"
+    fallback = None
+    reason = "kein Anbieter verfügbar"
+    for candidate in providers:
+        provider, model = candidate["provider"], candidate["model"].strip()
+        if provider not in ("codex", "agy") or not model or "gpt-6.2-astra" in model.lower():
+            continue
+        if not shutil.which(provider):
+            continue
+        budget = _codex_budget(now) if provider == "codex" else "unknown"
+        if budget == "ok":
+            return provider, model, budget
+        if budget == "unknown":
+            fallback = fallback or (provider, model, budget)
+        else:
+            reason = f"Codex-Budget {budget}"
+    return fallback or ("", "", reason)
+
+
+def _valid_timestamp(value: Any) -> bool:
+    return type(value) in (int, float) and math.isfinite(value) and value > 0
+
+
+def _load_seed() -> dict:
+    """Only absence permits a fresh start. Propagate read errors to the ordinary guard."""
+    try:
+        handle = open(KEIMLING_HANDOVER_PATH, encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    with handle:
+        seed = json.load(handle)
+    if (not isinstance(seed, dict) or not isinstance(seed.get("launched"), bool)
+            or not isinstance(seed.get("ready"), bool)
+            or not all(isinstance(seed.get(k), str) and seed[k] for k in ("seed_dir", "role", "source"))
+            or not isinstance(seed.get("windows"), dict) or not seed["windows"]
+            or not all(_valid_timestamp(t) for t in seed["windows"].values())):
+        raise ValueError("Ungültige Keimling-Übergabe")
+    if seed["launched"]:
+        if (not _valid_timestamp(seed.get("launched_at")) or not _valid_timestamp(seed.get("hold_until"))
+                or seed["hold_until"] <= seed["launched_at"]
+                or seed["hold_until"] != max(seed["windows"].values())):
+            raise ValueError("Ungültige Keimling-Startreservierung")
+    elif "hold_until" in seed or "launched_at" in seed:
+        raise ValueError("Widersprüchliche Keimling-Startreservierung")
+    return seed
+
+
+def _save_seed(seed: dict) -> None:
+    if not _atomic_write_json(KEIMLING_HANDOVER_PATH, seed):
+        raise OSError("Keimling-Status nicht gespeichert")
+
+
+def _display_command(args: list[str]) -> str:
+    if os.name == "nt":
+        return "& " + " ".join("'" + arg.replace("'", "''") + "'" for arg in args)
+    return shlex.join(args)
+
+
+def _spawn_keimling(argv: list[str]) -> None:
+    subprocess.Popen(
+        argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=os.name != "nt", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+
+
+def _claim_launch(folder: Path, timestamp: float, source: str) -> None:
+    """Consume the packet's single launch attempt, even if spawning later fails."""
+    fd = os.open(folder / "LAUNCH.claimed", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as claim:
+        json.dump({"timestamp": timestamp, "source": source}, claim)
+
+
+def _prepare_pending(previous: dict, seed: dict, cli: list[str], args: list[str], now: float) -> str:
+    """Reserve each attempt before spawning, including the single permitted retry."""
+    attempts = seed.get("prepare_attempts", 0)
+    if attempts and now - seed["prepare_started_at"] < PREPARE_RETRY_SECONDS:
+        hint = "Keimling-Paket noch ausstehend."
+    elif attempts >= 2:
+        hint = "Keimling-Paket fehlt nach zwei Versuchen. Bitte manuell prüfen."
+    else:
+        seed.update(prepare_attempts=attempts + 1, prepare_started_at=now)
+        _save_seed(seed)
+        resume = (f"Übernimm die Rolle {seed['role']}. Lies den jüngsten RESUME-Punkt des Vorgängers "
+                  "mit usmc recent und prüfe dann den Ticketbaum.")
+        _spawn_keimling([*cli, "prepare", *args, "--session-name", seed["source"], "--resume", resume])
+        return f"Keimling-Vorbereitung angefordert (Versuch {attempts + 1}). Bisherige Schwellen gelten."
+    if seed != previous:
+        _save_seed(seed)
+    return f"{hint} Bisherige Schwellen gelten."
+
+
+def _packet_valid(folder: Path, manifest: dict, role: str) -> bool:
+    """Match launch_keimling's digest over the two raw file hashes."""
+    if manifest.get("role") != role or not manifest.get("packet_sha256"):
+        return False
+    try:
+        state_hash = hashlib.sha256((folder / "state.json").read_bytes()).hexdigest()
+        handover_hash = hashlib.sha256((folder / "UEBERGABE.md").read_bytes()).hexdigest()
+    except OSError:
+        return False
+    combined = f"{state_hash}:{handover_hash}".encode("utf-8")
+    return hashlib.sha256(combined).hexdigest() == manifest["packet_sha256"]
+
+
+def _check_launch(seed: dict, role: str, now: float) -> tuple[bool, str]:
+    """Recheck readiness without changing the reserved windows or their deadline."""
+    if seed.get("launch_failed"):
+        return False, "Keimling-Start fehlgeschlagen. Bisherige Schwellen gelten. Kein erneuter Start."
+    if seed["role"] != role:
+        return False, "Keimling-Start für eine andere Rolle reserviert. Bisherige Schwellen gelten."
+    folder = Path(seed["seed_dir"])
+    manifest = _read_json(folder / "manifest.json")
+    ready = _packet_valid(folder, manifest, role)
+    hint = ""
+    if now - seed["launched_at"] > ACK_TIMEOUT_SECONDS:
+        ack = _read_json(folder / "ACK.json")
+        if (ack.get("status") != "accepted" or ack.get("role") != role
+                or not manifest.get("packet_sha256") or ack.get("packet_hash") != manifest["packet_sha256"]):
+            ready = False
+            hint = "Keimling-Start ohne Annahme. Bisherige Schwellen gelten. Kein erneuter Start."
+    if ready != seed.get("ready"):
+        _save_seed({**seed, "ready": ready})
+    return ready, hint
+
+
+def _handover(cfg: dict, windows: list, session_id: str) -> tuple[bool, str]:
+    """Return whether the trigger replaces the original thresholds, plus prompt context."""
+    prepare, trigger = cfg["prepare_at_used_pct"], cfg["trigger_used_pct"]
+    if (type(prepare) not in (int, float) or type(trigger) not in (int, float)
+            or not 0 < prepare <= trigger <= 100):
+        raise ValueError("Ungültige Keimling-Schwellen")
+    active = [(used, name, reset) for used, name, reset in windows if used is not None and used >= prepare]
+    if not active:
+        return False, ""
+    now = time.time()
+    if any(not _valid_timestamp(t) or t <= now or pct > 100 for pct, _, t in active):
+        return False, "Keimling ohne gültiges Budgetfenster. Bisherige Schwellen gelten."
+
+    role = cfg["role"]
+    seed = _load_seed()
+    if seed.get("launched"):
+        if seed["hold_until"] > now:
+            return _check_launch(seed, role, now)
+        seed = {}
+
+    used, name, reset = max(active)
+    cli = [sys.executable, "-X", "utf8", cfg["script"]]
+    # Share one handover across overlapping limits, even when the higher one changes.
+    covered = {key: value for _, key, value in active}
+    if seed.get("role") != role or not any(
+        seed.get("windows", {}).get(key) == value for key, value in covered.items() if value
+    ):
+        seed = {}
+    if not seed:
+        folder = KEIMLING_DIR / f"auto-{name}-{reset}"
+        seed = {"seed_dir": str(folder), "role": role, "source": f"claude:{session_id}",
+                "window": name, "resets_at": reset, "launched": False}
+    folder = seed["seed_dir"]
+    # Active launches were handled above. A claimed packet cannot be prepared or launched again.
+    try:
+        (Path(folder) / "LAUNCH.claimed").lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        if seed.get("ready"):
+            _save_seed({**seed, "ready": False})
+        return False, "Keimling-Paket bereits gestartet. Bisherige Schwellen gelten."
+    manifest = _read_json(os.path.join(folder, "manifest.json"))
+    # A missing window or a shorter reset must not shorten the packet's reservation.
+    packet_windows = seed.get("windows", {}).copy()
+    for key, value in covered.items():
+        packet_windows[key] = max(packet_windows.get(key, value), value)
+    updated = {**seed, "windows": packet_windows, "ready": _packet_valid(Path(folder), manifest, role)}
+    provider, model, budget = _recipient(cfg["providers"], now)
+    if not provider:
+        return False, f"Keimling ausgesetzt ({budget}). Bisherige Schwellen gelten."
+    updated.update(provider=provider, model=model, budget=budget)
+    args = ["--role", role, "--seed-dir", folder]
+    if not manifest:
+        return False, _prepare_pending(seed, updated, cli, args, now)
+    changed = updated != seed
+    if changed:
+        _save_seed(updated)
+    if not updated["ready"]:
+        reason = "hat eine andere Rolle" if manifest.get("role") != role else "ist unvollständig oder beschädigt"
+        return False, f"Keimling-Paket {reason}. Bisherige Schwellen gelten."
+    if used < trigger:
+        if not changed:
+            return True, ""
+        refresh = _display_command([*cli, "prepare", *args, "--session-name", updated["source"],
+                                    "--resume", "Konkreten RESUME-Punkt einsetzen"])
+        return True, (f"Keimling für {provider} vorbereitet (Budget {budget}). Bis {trigger}% sparsam "
+                      f"weiterarbeiten. Paket mit konkretem RESUME auffrischen per {refresh}")
+
+    # Reserve the launch before spawning. The skill owns the role lease and creates
+    # the interactive COMA console. A returned Popen is no proof of acceptance.
+    launched_at = time.time()
+    if min(covered.values()) <= launched_at:
+        return False, "Keimling-Budgetfenster abgelaufen. Bisherige Schwellen gelten."
+    try:
+        _claim_launch(Path(folder), launched_at, updated["source"])
+    except OSError:
+        _save_seed({**updated, "ready": False})
+        return False, "Keimling-Paket bereits gestartet oder Start nicht reservierbar. Bisherige Schwellen gelten."
+    reserved = {**updated, "launched": True, "launched_at": launched_at,
+                "hold_until": max(packet_windows.values())}
+    _save_seed(reserved)
+    try:
+        _spawn_keimling([*cli, "launch", "--yes", "--provider", provider, "--model", model,
+                         "--name", f"{role}-{provider.upper()}", *args, "--holder", updated["source"]])
+    except Exception:
+        _save_seed({**reserved, "launch_failed": True, "ready": False})
+        raise
+    verify = _display_command([*cli, "verify", *args])
+    return True, (f"Keimling-Start für {provider} angefordert (Budget {budget}). Prüfe mit {verify} "
+                  "und beende dich erst nach accepted. Bei Fehler oder Timeout aktiv bleiben.")
 
 
 def _load_thresholds() -> tuple[dict, int, int]:
@@ -174,7 +468,7 @@ def _default_sparmodus_state() -> dict:
 
 
 def _preserve_park_fields(previous: dict, current: dict) -> dict:
-    """Carry the notaus ownership markers across an automatic state reset."""
+    """Keep park ownership across mode transitions."""
     for key in ("paused_goals", "paused_agents"):
         if key in previous:
             current[key] = previous[key]
@@ -341,8 +635,49 @@ def _compute_transition(
     return None
 
 
+def _acquire_lock(lock) -> bool:
+    """Wait briefly for another prompt, using the same deadline on both platforms."""
+    deadline = time.monotonic() + LOCK_TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except (BlockingIOError, PermissionError):
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                time.sleep(min(0.05, remaining))
+    return False
+
+
 def main() -> int:
     _ensure_utf8_stdio()
+    cfg = _read_json(CONFIG_PATH).get("keimling")
+    if not isinstance(cfg, dict) or cfg.get("enabled") is not True:
+        return _run_guard()
+    with ExitStack() as stack:
+        try:
+            cfg = {**DEFAULT_KEIMLING, **cfg}
+            script = Path(cfg["script"]).expanduser()
+            if not script.is_absolute() or not script.is_file():
+                return _run_guard()
+            cfg["script"] = str(script)
+            # Only the lock holder passes cfg to the guard. Other prompts can
+            # still change the mode without touching the handover file.
+            lock = stack.enter_context(open(SPARMODUS_STATE_PATH + ".lock", "a+b"))
+            acquired = _acquire_lock(lock)
+        except Exception as exc:
+            return _run_guard(hint=f"Keimling nicht verfügbar ({type(exc).__name__}).")
+        if not acquired:
+            return _run_guard(hint="Keimling-Status gesperrt. Keine parallele Übergabe.")
+        return _run_guard(cfg)
+
+
+def _run_guard(cfg: dict | None = None, hint: str = "") -> int:
     raw = sys.stdin.read()
     try:
         payload = json.loads(raw) if raw.strip() else {}
@@ -371,13 +706,28 @@ def main() -> int:
     if used_5h is None and used_7d is None:
         return 0  # Konto ohne rate_limits-Feld (kein Pro/Max) -> stumm
 
+    resets_5h = five_hour_entry.get("resets_at")
+    resets_7d = seven_day_entry.get("resets_at")
+    sparmodus_state = _read_json(SPARMODUS_STATE_PATH)
+    if not sparmodus_state or "mode" not in sparmodus_state:
+        sparmodus_state = _default_sparmodus_state()
+    mode = sparmodus_state.get("mode") or "off"
+
+    if cfg:
+        try:
+            ready, hint = _handover(cfg, [
+                (used_5h, "five_hour", resets_5h), (used_7d, "seven_day", resets_7d),
+            ], session_id)
+            if ready and mode != "notaus":
+                thresholds["notaus_used_pct"] = weekly_thresholds["notaus_used_pct"] = cfg["trigger_used_pct"]
+        except Exception as exc:
+            hint = f"Keimling-Fehler ({type(exc).__name__}). Bisherige Schwellen gelten."
+
     five_hour_stage_raw = _stage_for(used_5h, thresholds) if used_5h is not None else None
     stage_5h = five_hour_stage_raw if five_hour_stage_raw is not None else 0
     stage_7d = _stage_for(used_7d, weekly_thresholds) if used_7d is not None else 0
     stage = max(stage_5h, stage_7d)
 
-    resets_5h = five_hour_entry.get("resets_at")
-    resets_7d = seven_day_entry.get("resets_at")
     if stage_7d > stage_5h:
         resets_at = resets_7d
     elif stage_5h > stage_7d:
@@ -386,11 +736,6 @@ def main() -> int:
         resets_at = resets_7d or resets_5h
 
     stands_summary = _stands_summary(used_5h, used_7d)
-
-    sparmodus_state = _read_json(SPARMODUS_STATE_PATH)
-    if not sparmodus_state or "mode" not in sparmodus_state:
-        sparmodus_state = _default_sparmodus_state()
-    mode = sparmodus_state.get("mode") or "off"
 
     guard_state = _read_json(GUARD_STATE_PATH)
     per_session: dict[str, Any] = guard_state.get("sessions") or {}
@@ -502,6 +847,10 @@ def main() -> int:
     guard_state["sessions"] = per_session
     _atomic_write_json(GUARD_STATE_PATH, guard_state)
 
+    return _emit("\n".join(filter(None, (message, hint))))
+
+
+def _emit(message: str) -> int:
     if message:
         print(json.dumps({
             "hookSpecificOutput": {
