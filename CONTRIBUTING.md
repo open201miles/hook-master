@@ -16,7 +16,7 @@ Welcome! We welcome contributions to `hook-master` (Local-first pointer registry
 7. **Comprehensive Hook-Doctor Diagnostics (`INV-DOC-07`)**: Deep diagnostic checks verify canonical file existence, SHA-256 hash match, syntax compilation (`py_compile`), mtime drift, and agent config JSON/TOML syntax integrity without external dependencies.
 8. **Optional Transport Independence (`INV-TRANS-08`)**: Standalone operation requires zero external packages; `system_gap_master` adapter operates purely as an optional, graceful transport layer.
 9. **Zero-Copyleft & 100% Permissive Open-Source Licensing (`INV-LIC-09`)**: Clean MIT/PSFL stack audited in Level 1 SBOM, zero copyleft or AGPL contamination.
-10. **Dual Security Response & Triage SLA (`INV-SLA-10`)**: We commit to a 48h acknowledgment and 5-business-day triage SLA for security disclosures pursuant to [SECURITY.md](SECURITY.md).
+10. **Dual Security Response & Triage SLA (`INV-SLA-10`)**: We aim for a 48h acknowledgment and 5-business-day triage SLA for security disclosures pursuant to [SECURITY.md](SECURITY.md).
 11. **Version Freeze Discipline (`T-20260920-167562623`)**: Package version `0.2.0` is strictly frozen across `__init__.py`, `pyproject.toml`, and all manifests. Do not bump the version string. Document all advancements under `## [Unreleased]` in `CHANGELOG.md`.
 12. **Clean Code & Regression Testing**: Every feature or fix must include regression tests in `tests/`. Keep test coverage at a 100% pass rate.
 13. **Bilingual Parity**: Maintain synchronized structural and navigational parity across `README.md` and `README_de.md` (18-point dual anchors `sec-01` through `sec-18`).
@@ -72,7 +72,7 @@ The provision of this software and its documentation is gratuitous (unentgeltlic
 7. **Tiefgreifende Hook-Doctor-Diagnose (`INV-DOC-07`)**: Umfassende Prüfungen validieren Dateiexistenz, SHA-256-Hash-Übereinstimmung, Syntaxkompilierung (`py_compile`), mtime-Drift und Agenten-Konfigurationssyntax ohne externe Abhängigkeiten.
 8. **Optionale Transport-Unabhängigkeit (`INV-TRANS-08`)**: Der Standalone-Betrieb erfordert keinerlei externe Pakete; der `system_gap_master`-Adapter dient rein als optionale, rückwärtskompatible Transportschicht.
 9. **Zero-Copyleft & 100% permissive Open-Source-Lizenzierung (`INV-LIC-09`)**: Sauberer, im Level 1 SBOM auditierter MIT/PSFL-Stack ohne Copyleft- oder AGPL-Einschränkungen.
-10. **Kryptographische Auditierbarkeit & Duale SLAs (`INV-SLA-10`)**: Verbindliche Zusage einer 48h Reaktionszeit und einer 5-Werktage-Triage-Bewertung gemäß [SECURITY.md](SECURITY.md).
+10. **Kryptographische Auditierbarkeit & Duale SLAs (`INV-SLA-10`)**: Zielvorgabe einer 48h Reaktionszeit und einer 5-Werktage-Triage-Bewertung gemäß [SECURITY.md](SECURITY.md).
 11. **Version-Freeze-Disziplin (`T-20260920-167562623`)**: Paketversion `0.2.0` ist über alle Manifeste, Quelltexte und Badges hinweg strikt eingefroren. Kein Versions-Bump. Alle Weiterentwicklungen werden unter `## [Unreleased]` in `CHANGELOG.md` dokumentiert.
 12. **Sauberer Code & Regressionstests**: Jede Änderung erfordert begleitende Tests in `tests/`. Die Testsuite muss zu 100% grün bleiben.
 13. **Bilinguale Parität**: Strukturelle und navigatorische Parität zwischen `README.md` und `README_de.md` (18-Punkte Dual-Anker `sec-01` bis `sec-18`) ist zwingend einzuhalten.

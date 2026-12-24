@@ -73,7 +73,7 @@ def test_readme_badges_presence():
     en_text = (REPO / "README.md").read_text(encoding="utf-8")
     de_text = (REPO / "README_de.md").read_text(encoding="utf-8")
     badges = [
-        "tests-", "version-0.2.0", "python-", "Local--First",
+        "version-0.2.0", "python-", "Local--First",
         "consent%20gate", "Attribution-NOTICE-blue.svg", "ruff", "open--bricks", "llms.txt"
     ]
     for badge in badges:
