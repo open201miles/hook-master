@@ -1,7 +1,7 @@
 <img src="assets/banner.png" width="100%" alt="hook-master banner">
 <!-- alternate banner: assets/banner-b.png (swap on occasion) -->
 
-[![Tests](https://img.shields.io/badge/tests-218%20bestanden-brightgreen)](tests/) [![Version](https://img.shields.io/badge/version-0.2.0-blue)](CHANGELOG.md) [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://python.org) [![Plattform](https://img.shields.io/badge/plattform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](https://github.com/open201miles/hook-master) [![Datenschutz](https://img.shields.io/badge/datenschutz-100%25%20Offline%20%7C%20Zero--Egress-success)](SECURITY.md) [![Sicherheit](https://img.shields.io/badge/sicherheit-Local--First-success)](SECURITY.md) [![Consent Gate](https://img.shields.io/badge/consent%20gate-fail--closed-critical)](SECURITY.md) [![Notice](https://img.shields.io/badge/Attribution-NOTICE-blue.svg)](NOTICE) [![Mitwirken](https://img.shields.io/badge/mitwirken-leitfaden-blue.svg)](CONTRIBUTING.md) [![Verhaltenskodex](https://img.shields.io/badge/verhaltenskodex-v2.1-blue.svg)](CODE_OF_CONDUCT.md) [![LLM-Guidance](https://img.shields.io/badge/LLM--Guidance-llm.txt-orange)](llm.txt) [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff) [![Ökosystem](https://img.shields.io/badge/ökosystem-ellmos--ai-purple)](https://github.com/ellmos-ai) [![Dachverband](https://img.shields.io/badge/dachverband-open--bricks-blueviolet)](https://github.com/open-bricks) [![LLM-Ready](https://img.shields.io/badge/LLM--Ready-llms.txt-orange)](llms.txt) [![Level 1 SBOM](https://img.shields.io/badge/Level%201%20SBOM-Klartext--Gepr%C3%BCft-blue.svg)](THIRD_PARTY_LICENSES.txt) [![Verifiziert](https://img.shields.io/badge/verifiziert-2026--11--07-brightgreen.svg)](llms.txt) [![Sicherheits-SLA](https://img.shields.io/badge/sicherheits--sla-48h%20antwort-blue.svg)](SECURITY.md)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue)](CHANGELOG.md) [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://python.org) [![Plattform](https://img.shields.io/badge/plattform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](https://github.com/open201miles/hook-master) [![Sicherheit](https://img.shields.io/badge/sicherheit-Local--First-success)](SECURITY.md) [![Consent Gate](https://img.shields.io/badge/consent%20gate-fail--closed-critical)](SECURITY.md) [![Notice](https://img.shields.io/badge/Attribution-NOTICE-blue.svg)](NOTICE) [![Mitwirken](https://img.shields.io/badge/mitwirken-leitfaden-blue.svg)](CONTRIBUTING.md) [![Verhaltenskodex](https://img.shields.io/badge/verhaltenskodex-v2.1-blue.svg)](CODE_OF_CONDUCT.md) [![LLM-Guidance](https://img.shields.io/badge/LLM--Guidance-llm.txt-orange)](llm.txt) [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff) [![Ökosystem](https://img.shields.io/badge/ökosystem-ellmos--ai-purple)](https://github.com/ellmos-ai) [![Dachverband](https://img.shields.io/badge/dachverband-open--bricks-blueviolet)](https://github.com/open-bricks) [![LLM-Ready](https://img.shields.io/badge/LLM--Ready-llms.txt-orange)](llms.txt) [![Sicherheits-SLA](https://img.shields.io/badge/sicherheits--sla-48h%20antwort-blue.svg)](SECURITY.md)
 
 # hook-master
 
@@ -18,7 +18,7 @@ Lokale, pointer-basierte Registry mit deterministischer Einweg-Materialisierung 
 
 1. [Überblick & Kernidentität](#sec-01)
 2. [Zielgruppen & Auffindbarkeit](#sec-02)
-3. [Vergleichsmatrix gegenüber Alternativen](#sec-03)
+3. [Eigenschaften im Überblick](#sec-03)
 4. [Governance- & Laufzeit-Invarianten-Matrix](#sec-04)
 5. [Visuelle Architektur-Topologie](#sec-05)
 6. [Ausführungs- & Lifecycle-Ablauf](#sec-06)
@@ -79,22 +79,20 @@ Ein in der Konfiguration eines Agenten registrierter Hook kann still von einer D
 ---
 
 <a id="sec-03"></a><a id="3-vergleichsmatrix-gegenueber-alternativen"></a><a id="vergleichsmatrix"></a>
-## 3. Vergleichsmatrix gegenüber Alternativen
+## 3. Eigenschaften im Überblick
 
-Die folgende Matrix vergleicht `hook-master` mit vier verbreiteten Ansätzen anhand von zehn zentralen Architektur- und Governance-Dimensionen:
-
-| Invariante / Merkmal | Ad-Hoc Konfig-Edits | Verzeichnisübergreifende Symlinks | Generische Shell- / Git-Hooks | Schwere Daemons / Webhooks | `hook-master` (Unsere Lösung) |
-|:---|:---:|:---:|:---:|:---:|:---:|
-| **`INV-LOCAL-01` 100% Local-First & Zero-Egress** | Teilweise | Ja | Ja | Nein (benötigt Netzwerk) | **ERFÜLLT (100% Offline)** |
-| **`INV-SEC-02` Unprivilegierte Ausführung** | Ja | Nein (Admin auf Windows nötig) | Ja | Nein (Dienst-Privilegien) | **ERFÜLLT (`RunAsInvoker`)** |
-| **`INV-PTR-03` Reine Zeiger-Registry** | Nein (eingebetteter Code) | Nein (rohe Links) | Nein | Nein (opake Datenbank) | **ERFÜLLT (Nur Zeiger)** |
-| **`INV-EXEC-04` Vertrauensklassen-Trennung** | Nein | Nein | Nein | Teilweise | **ERFÜLLT (SHA-256 Hashes)** |
-| **`INV-MAT-05` Deterministische Einweg-Bereitstellung** | Nein (wechselseitiges Chaos) | Nein (beidseitige Mutation) | Nein | Teilweise | **ERFÜLLT (Kanonisch -> Ziel)** |
-| **`INV-CONSENT-06` Fail-Closed Freigabe-Gate** | Nein | Nein | Nein | Komplexes RBAC | **ERFÜLLT (`allowlist.json` Gate)** |
-| **`INV-DOC-07` Umfassende Doctor-Diagnostik** | Keine | Keine (stille Defekte) | Manuell | Sehr telemetrielastig | **ERFÜLLT (AST, Hash, Drift)** |
-| **`INV-TRANS-08` Optionale Transport-Entkopplung** | Nicht zutreffend | Nicht zutreffend | Nicht zutreffend | Harte Bindung | **ERFÜLLT (Entkoppelte Adapter)** |
-| **`INV-LIC-09` Keine Copyleft-Abhängigkeiten** | Nicht zutreffend | Nicht zutreffend | Nicht zutreffend | Großer Abhängigkeitsbaum | **ERFÜLLT (0 Laufzeitdeps, MIT)** |
-| **`INV-SLA-10` Verbindliche 48h Sicherheits-SLA** | Keine | Keine | Keine | Nur kommerziell | **ERFÜLLT (Verbindliche SLA)** |
+| Invariante / Merkmal | `hook-master` (Unsere Lösung) |
+|:---|:---:|
+| **`INV-LOCAL-01` 100% Local-First & Zero-Egress** | **ERFÜLLT (100% Offline)** |
+| **`INV-SEC-02` Unprivilegierte Ausführung** | **ERFÜLLT (`RunAsInvoker`)** |
+| **`INV-PTR-03` Reine Zeiger-Registry** | **ERFÜLLT (Nur Zeiger)** |
+| **`INV-EXEC-04` Vertrauensklassen-Trennung** | **ERFÜLLT (SHA-256 Hashes)** |
+| **`INV-MAT-05` Deterministische Einweg-Bereitstellung** | **ERFÜLLT (Kanonisch -> Ziel)** |
+| **`INV-CONSENT-06` Fail-Closed Freigabe-Gate** | **ERFÜLLT (`allowlist.json` Gate)** |
+| **`INV-DOC-07` Umfassende Doctor-Diagnostik** | **ERFÜLLT (AST, Hash, Drift)** |
+| **`INV-TRANS-08` Optionale Transport-Entkopplung** | **ERFÜLLT (Entkoppelte Adapter)** |
+| **`INV-LIC-09` Keine Copyleft-Abhängigkeiten** | **ERFÜLLT (0 Laufzeitdeps, MIT)** |
+| **`INV-SLA-10` Angestrebte 48h Sicherheits-SLA** | **ERFÜLLT (Angestrebte SLA)** |
 
 ---
 
@@ -114,7 +112,7 @@ Die folgende Matrix vergleicht `hook-master` mit vier verbreiteten Ansätzen anh
 | `INV-DOC-07` | Umfassende Doctor-Diagnose | Validiert Quellexistenz, Syntaxkompilierung (`py_compile`) und Konfigurationsintegrität. | `doctor.py`-Engine mit granularen Exit-Codes. |
 | `INV-TRANS-08` | Optionale Transport-Entkopplung | Vollständig autark; `system-gap-master` dient ausschließlich als optionaler Adapter. | Sauberes Abfangen via `ImportError`. |
 | `INV-LIC-09` | Permissiver Lizenz-Stack | 100% MIT- und Python Software Foundation-Lizenzbasis; null Copyleft-Einschränkungen. | Auditierte Level 1 SBOM in `THIRD_PARTY_LICENSES.md`. |
-| `INV-SLA-10` | 48h Sicherheits-SLA | Öffentliche Zusage zur Bestätigung von Sicherheitsberichten binnen 48h und Triage in 5 Tagen. | Feste SLA in `SECURITY.md` und README. |
+| `INV-SLA-10` | 48h Sicherheits-SLA | Zielvorgabe zur Bestätigung von Sicherheitsberichten binnen 48h und Triage in 5 Tagen. | Veröffentlichte SLA-Ziele in `SECURITY.md` und README. |
 
 ---
 
@@ -160,7 +158,7 @@ Die folgende Matrix vergleicht `hook-master` mit vier verbreiteten Ansätzen anh
 |  - Reines Zeiger-Speicherprinzip (INV-PTR-03, keine Inline-Skriptkörper)      |
 |  - Strikte Einweg-Materialisierungsgrenze (INV-MAT-05, kein Rückwärts-Drift) |
 |  - Zero-Copyleft-Isolationsgarantie: 100% MIT & Python-Standardbibliothek     |
-|  - Gesetzlicher Haftungsausschluss (§ 521 BGB) & verbindliche 48h Security SLA|
+|  - Gesetzlicher Haftungsausschluss (§ 521 BGB) & angestrebte 48h Security SLA|
 +-------------------------------------------------------------------------------+
 ```
 
@@ -394,7 +392,6 @@ Zusätzlich existiert ein reserviertes, schema-validiertes `doctor`-Objekt je Ei
 - **`notaus`:** Vollständige Notbremse; blockiert weiteren Token-Verbrauch bis zum Ablauf des Rücksetz-Zeitstempels (`wake_at`).
 
 ### Lock-Edit-Guard für Claude, Codex und Kimi (`lock_edit_guard`)
-
 
 
 `library/lock_edit_guard.py` ist das Edit-Gegenstück zu `lock_push_guard.py` (Push-Schutz, Locks im Repo-Root). Es ist nur der

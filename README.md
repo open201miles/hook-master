@@ -1,7 +1,7 @@
 <img src="assets/banner.png" width="100%" alt="hook-master banner">
 <!-- alternate banner: assets/banner-b.png (swap on occasion) -->
 
-[![Tests](https://img.shields.io/badge/tests-218%20passed-brightgreen)](tests/) [![Version](https://img.shields.io/badge/version-0.2.0-blue)](CHANGELOG.md) [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://python.org) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](https://github.com/open201miles/hook-master) [![Privacy](https://img.shields.io/badge/privacy-100%25%20Offline%20%7C%20Zero--Egress-success)](SECURITY.md) [![Security](https://img.shields.io/badge/security-Local--First-success)](SECURITY.md) [![Consent Gate](https://img.shields.io/badge/consent%20gate-fail--closed-critical)](SECURITY.md) [![Notice](https://img.shields.io/badge/Attribution-NOTICE-blue.svg)](NOTICE) [![Contributing](https://img.shields.io/badge/contributing-guidelines-blue.svg)](CONTRIBUTING.md) [![Code of Conduct](https://img.shields.io/badge/code%20of%20conduct-v2.1-blue.svg)](CODE_OF_CONDUCT.md) [![LLM-Guidance](https://img.shields.io/badge/LLM--Guidance-llm.txt-orange)](llm.txt) [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff) [![Ecosystem](https://img.shields.io/badge/ecosystem-ellmos--ai-purple)](https://github.com/ellmos-ai) [![Umbrella](https://img.shields.io/badge/umbrella-open--bricks-blueviolet)](https://github.com/open-bricks) [![LLM-Ready](https://img.shields.io/badge/LLM--Ready-llms.txt-orange)](llms.txt) [![Level 1 SBOM](https://img.shields.io/badge/Level%201%20SBOM-Plain%20Text%20Audited-blue.svg)](THIRD_PARTY_LICENSES.txt) [![Verified](https://img.shields.io/badge/verified-2026--11--07-brightgreen.svg)](llms.txt) [![Security SLA](https://img.shields.io/badge/security%20sla-48h%20response-blue.svg)](SECURITY.md)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue)](CHANGELOG.md) [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://python.org) [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](https://github.com/open201miles/hook-master) [![Security](https://img.shields.io/badge/security-Local--First-success)](SECURITY.md) [![Consent Gate](https://img.shields.io/badge/consent%20gate-fail--closed-critical)](SECURITY.md) [![Notice](https://img.shields.io/badge/Attribution-NOTICE-blue.svg)](NOTICE) [![Contributing](https://img.shields.io/badge/contributing-guidelines-blue.svg)](CONTRIBUTING.md) [![Code of Conduct](https://img.shields.io/badge/code%20of%20conduct-v2.1-blue.svg)](CODE_OF_CONDUCT.md) [![LLM-Guidance](https://img.shields.io/badge/LLM--Guidance-llm.txt-orange)](llm.txt) [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff) [![Ecosystem](https://img.shields.io/badge/ecosystem-ellmos--ai-purple)](https://github.com/ellmos-ai) [![Umbrella](https://img.shields.io/badge/umbrella-open--bricks-blueviolet)](https://github.com/open-bricks) [![LLM-Ready](https://img.shields.io/badge/LLM--Ready-llms.txt-orange)](llms.txt) [![Security SLA](https://img.shields.io/badge/security%20sla-48h%20response-blue.svg)](SECURITY.md)
 
 # hook-master
 
@@ -17,8 +17,8 @@ Local-first pointer registry and one-way materialization for agent hooks (Claude
 ## Quick Navigation
 
 1. [Overview & Core Identity](#sec-01)
-2. [Target Personas & High-Intent SEO Queries](#sec-02)
-3. [Comparative Matrix vs. Alternatives](#sec-03)
+2. [Target Personas](#sec-02)
+3. [At a glance](#sec-03)
 4. [Governance & Runtime Invariants Matrix](#sec-04)
 5. [Visual Architecture Topology](#sec-05)
 6. [End-to-End Execution & Lifecycle Sequence](#sec-06)
@@ -52,49 +52,44 @@ A hook registered in one agent's configuration can silently depend on a file tha
 ---
 
 <a id="sec-02"></a><a id="2-target-personas--discoverability"></a><a id="target-personas--high-intent-seo-queries"></a><a id="personas"></a>
-## 2. Target Personas & High-Intent SEO Queries
+<a id="2-target-personas--high-intent-seo-queries"></a>
+## 2. Target Personas
 
 `hook-master` is specifically architected to serve four distinct developer and operator personas:
 
 ### `[PERSONA-01]` Autonomous AI Agent & Multi-Node Swarm Architects
 - **Profile:** Engineers orchestrating multi-agent systems across Claude Code, OpenAI Codex, Antigravity, Kimi, and local Ollama runtimes.
-- **High-Intent Search Queries:** `agent hook management`, `multi agent hook registry`, `claude code hooks json isolation`, `cross-agent hook synchronization`.
 - **How `hook-master` Solves It:** Eliminates brittle cross-agent path references by establishing a unified metadata registry and deterministic deployment pipeline.
 
 ### `[PERSONA-02]` Local-First, Zero-Egress & Air-Gapped Tool Builders
 - **Profile:** Developers creating offline-capable developer tools and privacy-first automation environments.
-- **High-Intent Search Queries:** `offline agent hook registry`, `zero-egress hook deployer`, `local-first script materialization`, `no network agent guard`.
 - **How `hook-master` Solves It:** 100% offline execution with zero network sockets, zero telemetry, and zero third-party runtime dependencies.
 
 ### `[PERSONA-03]` Multi-Agent Infrastructure & DevOps Engineers
 - **Profile:** Platform engineers responsible for workstations, developer fleet configuration parity, and preventing silent script drift.
-- **High-Intent Search Queries:** `agent hook drift detection`, `fail-closed hook allowlist`, `prevent hook tampering`, `agent script integrity check`.
 - **How `hook-master` Solves It:** The `hook-doctor` engine detects file modification time anomalies, syntax errors, and cryptographic hash divergence.
 
 ### `[PERSONA-04]` Enterprise Safety, Governance & Compliance Officers
 - **Profile:** Compliance auditors and enterprise security officers requiring verifiable execution controls and clear supply-chain provenance.
-- **High-Intent Search Queries:** `agent hook security consent gate`, `RunAsInvoker agent hooks`, `level 1 sbom hook manager`, `audited agent tooling`.
 - **How `hook-master` Solves It:** Enforces an explicit first-use consent allowlist (`allowlist.json`), unprivileged user-mode execution, and Level 1 SBOM transparency.
 
 ---
 
 <a id="sec-03"></a><a id="3-comparative-matrix-vs-alternatives"></a><a id="comparative-matrix"></a>
-## 3. Comparative Matrix vs. Alternatives
+## 3. At a glance
 
-The following matrix compares `hook-master` against four common industry alternatives across ten critical architectural and governance dimensions:
-
-| Invariant / Feature | Ad-Hoc Config Edits | Cross-Directory Symlinks | Generic Shell / Git Hooks | Heavy Daemon / Webhooks | `hook-master` (Our Solution) |
-|:---|:---:|:---:|:---:|:---:|:---:|
-| **`INV-LOCAL-01` 100% Local-First & Zero Egress** | Partial | Yes | Yes | No (requires network) | **PASS (100% Offline)** |
-| **`INV-SEC-02` Unprivileged User Execution** | Yes | No (requires admin on Win) | Yes | No (service elevation) | **PASS (`RunAsInvoker`)** |
-| **`INV-PTR-03` Pointer-Only Registry** | No (inline bodies) | No (raw symlinks) | No | No (opaque database) | **PASS (Pointers Only)** |
-| **`INV-EXEC-04` Executable Trust Class Separation** | No | No | No | Partial | **PASS (Cryptographic SHA-256)** |
-| **`INV-MAT-05` One-Way Materialization** | No (bidirectional chaos) | No (two-way mutation) | No | Partial | **PASS (Canonical -> Deployed)** |
-| **`INV-CONSENT-06` Fail-Closed Consent Gate** | No | No | No | Complex RBAC | **PASS (`allowlist.json` Gate)** |
-| **`INV-DOC-07` Deep Doctor Diagnostics** | None | None (silent breakage) | Manual | Telemetry Heavy | **PASS (AST, Hash, Drift)** |
-| **`INV-TRANS-08` Optional Transport Independence** | N/A | N/A | N/A | Hard Network Lock-in | **PASS (Decoupled Adapters)** |
-| **`INV-LIC-09` Zero Copyleft Dependency Footprint** | N/A | N/A | N/A | Heavy Dependencies | **PASS (Zero Runtime Deps, MIT)** |
-| **`INV-SLA-10` Contractual 48h Security SLA** | None | None | None | Commercial Only | **PASS (Binding 48h SLA)** |
+| Invariant / Feature | `hook-master` (Our Solution) |
+|:---|:---:|
+| **`INV-LOCAL-01` 100% Local-First & Zero Egress** | **PASS (100% Offline)** |
+| **`INV-SEC-02` Unprivileged User Execution** | **PASS (`RunAsInvoker`)** |
+| **`INV-PTR-03` Pointer-Only Registry** | **PASS (Pointers Only)** |
+| **`INV-EXEC-04` Executable Trust Class Separation** | **PASS (Cryptographic SHA-256)** |
+| **`INV-MAT-05` One-Way Materialization** | **PASS (Canonical -> Deployed)** |
+| **`INV-CONSENT-06` Fail-Closed Consent Gate** | **PASS (`allowlist.json` Gate)** |
+| **`INV-DOC-07` Deep Doctor Diagnostics** | **PASS (AST, Hash, Drift)** |
+| **`INV-TRANS-08` Optional Transport Independence** | **PASS (Decoupled Adapters)** |
+| **`INV-LIC-09` Zero Copyleft Dependency Footprint** | **PASS (Zero Runtime Deps, MIT)** |
+| **`INV-SLA-10` Targeted 48h Security SLA** | **PASS (Targeted 48h SLA)** |
 
 ---
 
@@ -114,7 +109,7 @@ The following matrix compares `hook-master` against four common industry alterna
 | `INV-DOC-07` | Deep Doctor Diagnostics | Validates canonical files, syntax executability (`py_compile`), and config integrity. | `doctor.py` diagnostic engine with exit codes. |
 | `INV-TRANS-08` | Optional Transport Independence | Functions fully standalone; `system-gap-master` is purely an optional transport adapter. | Graceful `ImportError` handling in adapters. |
 | `INV-LIC-09` | Permissive Licensing Footprint | 100% MIT and Python Software Foundation license stack; zero copyleft contamination. | Audited Level 1 SBOM in `THIRD_PARTY_LICENSES.md`. |
-| `INV-SLA-10` | 48h Security Response SLA | Public commitment to confirm security reports within 48h and complete triage in 5 days. | Published SLA in `SECURITY.md` and README. |
+| `INV-SLA-10` | 48h Security Response SLA | Public goal to confirm security reports within 48h and complete triage in 5 days. | Published SLA in `SECURITY.md` and README. |
 
 ---
 
@@ -412,7 +407,6 @@ There is also a reserved, still-unevaluated optional `doctor` object per entry (
 - **`notaus`:** Complete operational brake; halts further token consumption until the reset timestamp is reached (`wake_at`), preserving prior state.
 
 ### Lock edit guard for Claude, Codex and Kimi (`lock_edit_guard`)
-
 
 
 `library/lock_edit_guard.py` is the edit-side counterpart of `lock_push_guard.py` (push protection, repository-root locks). It is
