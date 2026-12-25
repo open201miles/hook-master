@@ -64,8 +64,28 @@
         "private"
       ]
     },
+    "visibility_policy": {
+      "const": "permanent-private",
+      "description": "Optional permanent publication prohibition. When set, visibility must remain private and visibility_policy_reason is required."
+    },
+    "visibility_policy_reason": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "description": "Non-empty justification required when visibility_policy is set."
+    },
     "description": {
       "type": "string"
+    },
+    "description_i18n": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["de", "en"],
+      "properties": {
+        "de": {"type": "string", "minLength": 1, "maxLength": 400},
+        "en": {"type": "string", "minLength": 1, "maxLength": 400}
+      },
+      "description": "Optional short, plain-language module description in German and English (A12). Display text only; `description` stays the single default string."
     },
     "package": {
       "type": [
@@ -445,6 +465,43 @@
       }
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "visibility_policy"
+            ]
+          },
+          {
+            "required": [
+              "visibility_policy_reason"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "visibility_policy",
+          "visibility_policy_reason"
+        ],
+        "properties": {
+          "visibility": {
+            "const": "private"
+          },
+          "visibility_policy": {
+            "const": "permanent-private"
+          },
+          "visibility_policy_reason": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "capabilities": {
       "type": "array",
