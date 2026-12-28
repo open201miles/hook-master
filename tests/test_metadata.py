@@ -195,7 +195,7 @@ def test_statutory_notice_and_security_sla():
     assert "5" in security  # 5 days / 5 Werktagen
     assert "issues/new?title=Security%20contact%20request" in security
 
-    # PVR is disabled here and the old mailboxes do not deliver (2026-12-14): no dead address
+    # The old mailboxes do not deliver (2026-12-14): no dead address
     # in any contact document, a detail-free fallback for security and conduct reports.
     for rel in ("SECURITY.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "README.md", "README_de.md",
                 "THIRD_PARTY_LICENSES.md", "THIRD_PARTY_LICENSES.txt", "llms.txt"):

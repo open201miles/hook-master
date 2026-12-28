@@ -25,7 +25,7 @@
 If you discover a potential security vulnerability or integrity flaw in `hook-master`, please report it privately:
 
 - **GitHub Security Advisories (preferred)**: [Open Private Security Advisory](https://github.com/open201miles/hook-master/security/advisories/new)
-- **Fallback if the advisory link shows no reporting form** (private reporting is not enabled for this repository): open a [detail-free security contact request](https://github.com/open201miles/hook-master/issues/new?title=Security%20contact%20request) that contains only the words "Security contact request" - no vulnerability details, logs, paths or data. A maintainer will then arrange a private channel.
+- **Fallback if the advisory link shows no reporting form**: open a [detail-free security contact request](https://github.com/open201miles/hook-master/issues/new?title=Security%20contact%20request) that contains only the words "Security contact request" - no vulnerability details, logs, paths or data. A maintainer will then arrange a private channel.
 - There is currently no monitored security mailbox; please do not report by e-mail.
 
 **Response & Triage targets:** We aim to acknowledge receipt of security vulnerability reports within 48 hours and to provide an initial triage assessment within 5 business days. These are best-effort maintainer targets, not a contractual guarantee. Coordinated security disclosures and patches are published following responsible disclosure practices.
@@ -54,7 +54,7 @@ The provision of this software and its associated documentation is gratuitous (u
 Wenn Sie eine potenzielle Sicherheitslücke oder einen Integritätsfehler in `hook-master` finden, melden Sie diesen bitte vertraulich:
 
 - **GitHub Security Advisories (bevorzugt)**: [Private Sicherheitsmeldung einreichen](https://github.com/open201miles/hook-master/security/advisories/new)
-- **Ausweichweg, falls der Link kein Meldeformular zeigt** (private Meldungen sind für dieses Repository nicht aktiviert): eine [detailfreie Sicherheitskontakt-Anfrage](https://github.com/open201miles/hook-master/issues/new?title=Security%20contact%20request) eröffnen, die nur die Worte „Security contact request“ enthält - keine Schwachstellendetails, Logs, Pfade oder Daten. Ein Maintainer vereinbart dann einen vertraulichen Kanal.
+- **Ausweichweg, falls der Link kein Meldeformular zeigt**: eine [detailfreie Sicherheitskontakt-Anfrage](https://github.com/open201miles/hook-master/issues/new?title=Security%20contact%20request) eröffnen, die nur die Worte „Security contact request“ enthält - keine Schwachstellendetails, Logs, Pfade oder Daten. Ein Maintainer vereinbart dann einen vertraulichen Kanal.
 - Derzeit gibt es kein überwachtes Postfach für Sicherheitsmeldungen; bitte nicht per E-Mail melden.
 
 **Reaktions- & Triage-Ziele:** Wir streben an, den Eingang von Sicherheitsmeldungen innerhalb von 48 Stunden zu bestätigen und innerhalb von 5 Werktagen eine fundierte erste Triage-Einschätzung zu liefern. Dies sind Best-Effort-Ziele der Maintainer, keine vertragliche Zusage. Koordinierte Sicherheitskorrekturen und Patches werden nach den Grundsätzen des Responsible Disclosure veröffentlicht.
