@@ -401,6 +401,15 @@
       },
       "description": "Optional declarative agent roles. Omission preserves v2 compatibility. No activation or launch authorization is implied."
     },
+    "maintenance": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/maintenance"
+      },
+      "description": "Optional maintenance offers. The host verifies the source and action, resolves local roles and asks for explicit scheduling consent."
+    },
     "languages": {
       "type": "array",
       "uniqueItems": true,
@@ -560,6 +569,134 @@
           "description": "Optional existing neutral starter. Absent means no declared starter; never infer a launch target."
         }
       }
+    },
+    "maintenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "class",
+        "trigger",
+        "interval_ref",
+        "entrypoint",
+        "requires_model",
+        "difficulty",
+        "requirements"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z][a-z0-9._-]*$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "\\S"
+        },
+        "class": {
+          "enum": [
+            "job",
+            "agent-recommended",
+            "agent-required"
+          ]
+        },
+        "trigger": {
+          "enum": [
+            "once",
+            "scheduled",
+            "recurring",
+            "event"
+          ]
+        },
+        "interval_ref": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(config|routine|policy):[A-Za-z0-9._/-]+$"
+        },
+        "entrypoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z][a-z0-9._-]*$",
+          "description": "Identifier of a host-registered action. It is not a command, module path or grant."
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z][a-z0-9._-]*$",
+          "description": "Local role ID, resolved against this module at installation."
+        },
+        "requires_model": {
+          "type": "boolean"
+        },
+        "difficulty": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "requirements": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "\\S"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "class": {
+                "const": "job"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "requires_model": {
+                "const": false
+              }
+            },
+            "not": {
+              "required": [
+                "role"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "role"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "class": {
+                "const": "agent-required"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "requires_model": {
+                "const": true
+              }
+            }
+          }
+        }
+      ]
     },
     "rolePath": {
       "type": "string",
