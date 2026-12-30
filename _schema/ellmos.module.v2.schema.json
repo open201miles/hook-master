@@ -410,6 +410,15 @@
       },
       "description": "Optional maintenance offers. The host verifies the source and action, resolves local roles and asks for explicit scheduling consent."
     },
+    "interface_slots": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/interfaceSlot"
+      },
+      "description": "Optional system and hardware interfaces. Verify the installed module and local permission before assigning a role. An unassigned interface stays idle."
+    },
     "languages": {
       "type": "array",
       "uniqueItems": true,
@@ -567,6 +576,68 @@
         "starter": {
           "$ref": "#/$defs/rolePath",
           "description": "Optional existing neutral starter. Absent means no declared starter; never infer a launch target."
+        }
+      }
+    },
+    "interfaceSlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "surface",
+        "default_integrated_roles",
+        "allow_unassigned",
+        "supports_fallbacks"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-z][a-z0-9._-]*$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "\\S"
+        },
+        "surface": {
+          "type": "string",
+          "enum": [
+            "chat",
+            "connector",
+            "talk",
+            "voice",
+            "always_on",
+            "sensation",
+            "sensor",
+            "homecontrol",
+            "robotics",
+            "hardware"
+          ]
+        },
+        "default_integrated_roles": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[a-z][a-z0-9._-]*$"
+          },
+          "description": "Suggested local roles. No permissions are implied."
+        },
+        "allow_unassigned": {
+          "const": true
+        },
+        "supports_fallbacks": {
+          "type": "boolean"
+        },
+        "preoccupied_on_install": {
+          "type": "boolean",
+          "default": false,
+          "description": "A setup preference only. No active connection or credential is implied."
         }
       }
     },
